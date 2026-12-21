@@ -1,0 +1,35 @@
+# 生产配置示例：CCPD 单类检测器 + LPRNet-CN
+# 与 default.yaml 的区别：检测器只有 1 类（plate），输入 640，适合 CCPD 转换脚本产出的数据。
+# 用法：cn-alpr recognize --config configs/ccpd.yaml --image xxx.jpg
+detector:
+  model_path: models/plate_detector.onnx
+  input_size: 640
+  conf_threshold: 0.25
+  iou_threshold: 0.45
+  num_classes: 1
+  class_names: [plate]
+  output_format: auto
+  keypoints: 0
+  providers: [cpu]
+  max_detections: 20
+  double_layer_aspect: 2.0   # 单类模型下，宽高比 < 2.0 视为双层牌
+
+recognizer:
+  model_path: models/lprnet.onnx
+  meta_path: models/lprnet_meta.json
+  img_height: 32
+  img_width: 128
+  providers: [cpu]
+  double_layer_split: true
+
+rules:
+  min_confidence: 0.80
+  require_valid_pattern: true
+  accept_green: true
+  accept_special: true
+  crop_margin: 0.04
+
+service:
+  host: 0.0.0.0
+  port: 8000
+  max_upload_mb: 10

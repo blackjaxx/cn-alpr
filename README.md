@@ -1,0 +1,276 @@
+# CN-ALPR：中国车牌检测与识别工程
+
+> **方案说明与学术致谢**
+>
+> 本方案参考了 ECCV 2018 的论文《License Plate Detection and Recognition in Unconstrained Scenarios》（Silva & Jung），吸收了其“检测 → 矫正 → 字符识别”的核心思想；但该思路已针对中国国内车牌场景进行工程落地，**适配国内车牌的整个工程（检测、矫正、识别、规则后处理、训练、部署）均为重新编写与实现，而非直接套用原论文方案**。
+>
+> 具体而言：本仓库**不包含、不依赖** `sergiomsilva/alpr-unconstrained` 的代码或权重，不使用原论文的 YOLOv2 车辆检测、Darknet、WPOD-Net 或 OCR-Net；检测改为全图车牌检测（YOLO 系列微调），识别改为自研 LPRNet-CN + CTC（中文字符集），并针对国内车牌补充了双层牌拼接、新能源 8 位牌、省份规则、置信度拒识与 ONNX/FastAPI 部署。详见 [`docs/ATTRIBUTION.md`](docs/ATTRIBUTION.md)。
+
+---
+
+## 1. 特性
+
+- **全图车牌检测**：去掉“车辆检测”中间阶段，直接检测车牌；支持 YOLOv8 / YOLO11 / YOLO26 等 YOLO 检测模型，也支持 YOLO-pose 四角点模型（透视矫正）。
+- **中国车牌专用识别**：LPRNet-CN（轻量 CNN + CTC，4.54M 参数），字符集覆盖 31 个省份简称、24 个字母（去 I/O）、10 个数字、警/学/挂/港/澳/使/领等特殊字符，共 73 类（含 CTC blank）。
+- **双层牌处理**：按 2:5 宽度把上下两行拼成一行再识别，避免“只给 2 个字让模型猜省份”的歧义。
+- **规则后处理与拒识**：普通 7 位、新能源 8 位（含 D/F 校验）、使馆牌、警/学/挂/港澳等特殊后缀；只做安全的 O→0、I→1 纠正；低置信度或不符合号牌结构的结果进入拒识。
+- **ONNX Runtime 推理**：检测与识别均为 ONNX，运行时不需要 PyTorch / TensorFlow / Paddle；支持 CPU / CoreML / CUDA / OpenVINO / TensorRT 等 provider。
+- **服务化**：FastAPI `/api/recognize` + 内置网页；命令行 `cn-alpr recognize`；Dockerfile。
+- **完整训练链路**：CCPD / CCPD-Green 转换脚本、合成数据生成器、检测训练（Ultralytics）、识别训练（PyTorch + CTC）、ONNX 导出、端到端评估与延迟基准。
+
+## 2. 处理流程
+
+```
+输入图片
+  └─ 车牌检测（YOLO ONNX，全图直接检测；可选 4 关键点）
+       └─ 裁剪 / 透视矫正（有关键点时做单应变换；否则按框裁剪并外扩 4%）
+            └─ 双层牌？── 是 → 上下行按 2:5 拼接成一行
+            │            否 → 保持单行
+            └─ LPRNet-CN（ONNX，CTC 贪心解码）
+                 └─ 中国车牌规则：归一化 → 结构校验 → 置信度阈值 → 接受 / 拒识
+                      └─ 结构化结果（文本、置信度、颜色、单/双层、类型、框、四角点）
+```
+
+> 说明：本工程**没有车辆检测阶段**。现代车牌检测器可以在全图上直接定位车牌；去掉车辆阶段可以避免“漏车 = 漏牌”、摩托车缺失、小目标被车辆框裁掉等问题。
+
+## 3. 快速开始
+
+### 3.1 安装
+
+```bash
+cd cn-alpr
+python -m venv .venv && source .venv/bin/activate
+pip install -e .            # 运行时依赖（推理 + 服务）
+# 如需训练/导出/测试：
+pip install -r requirements-train.txt
+```
+
+要求 Python 3.10+（已在 Python 3.13 / macOS arm64 验证）。仓库自带 `models/` 下的**合成数据演示权重**，可直接跑通；生产使用请按第 5 节在 CCPD / 自采数据上重新训练。
+
+### 3.2 命令行识别
+
+```bash
+cn-alpr recognize --image demo/demo_0.jpg --save-annotated demo/out_0.jpg
+# 或
+python -m cn_alpr recognize --image demo/demo_0.jpg --json
+```
+
+### 3.3 启动服务
+
+```bash
+cn-alpr serve --host 0.0.0.0 --port 8000
+# 或
+uvicorn cn_alpr.service:app --host 0.0.0.0 --port 8000
+```
+
+浏览器打开 <http://127.0.0.1:8000/> 可直接上传图片；API：
+
+```bash
+curl -X POST "http://127.0.0.1:8000/api/recognize?return_image=true" \
+  -F "file=@demo/demo_0.jpg"
+```
+
+返回示例：
+
+```json
+{
+  "filename": "demo_0.jpg",
+  "width": 640,
+  "height": 480,
+  "count": 1,
+  "accepted": 1,
+  "elapsed_ms": 12.3,
+  "results": [
+    {
+      "box": [210.5, 250.0, 380.2, 310.4],
+      "quad": [[210.5, 250.0], [380.2, 250.0], [380.2, 310.4], [210.5, 310.4]],
+      "text": "晋BYTLH4",
+      "raw_text": "晋BYTLH4",
+      "confidence": 0.943,
+      "color": "yellow",
+      "color_confidence": 0.81,
+      "plate_kind": "standard",
+      "layer": "double",
+      "accepted": true,
+      "reason": "ok",
+      "detector_score": 0.92,
+      "class_id": 1
+    }
+  ],
+  "annotated_image": "<base64 JPEG>"
+}
+```
+
+### 3.4 Docker
+
+```bash
+docker build -t cn-alpr .
+docker run --rm -p 8000:8000 cn-alpr
+```
+
+## 4. 演示权重与指标（重要：仅合成数据）
+
+仓库自带权重仅用于**跑通工程 / 冒烟测试 / 演示**，训练数据全部由 `training/synthesize.py` 生成（800 张训练场景 + 4000 张识别裁剪），**不代表真实场景精度**：
+
+| 项目 | 结果 | 口径 |
+|---|---|---|
+| 检测模型 | YOLO26n，ONNX 9.3 MB | 合成验证集 80 图 / 84 牌：P=0.996，R=1.0，mAP50=1.0，mAP50-95=0.998 |
+| 识别模型 | LPRNet-CN，ONNX 17 MB | 识别验证集 400 条：89.25%（含场景裁剪与干净裁剪） |
+| 端到端 | 84/84 检出，84/84 通过规则 | 合成验证集 80 图 / 84 牌：整牌准确 68/84 = **80.95%**；整图全对 64/80 = 80.0% |
+| 延迟 | 平均约 9 ms / P95 约 11–14 ms（单张 640×480，M4 Max CPU，ONNX Runtime CPU；随图片与运行波动） | 端到端检测 + 识别 + 后处理，不含图片解码 |
+| 错误类型 | 绝大多数是**省份简称混淆**（如 陕/赣、甘/鲁、沪/浙），字母与数字基本正确 | 合成小图、低分辨率、透视/模糊导致 |
+
+> 合成数据上的错误集中在省份字符，是因为演示场景中的车牌较小（宽 96–210 px）、省份字只有十几像素；这正说明真实场景必须用 CCPD/自采数据训练，并保证车牌分辨率。**不要把上述数字当作真实场景指标。**
+
+## 5. 训练自己的模型（推荐：CCPD + 自采数据）
+
+### 5.1 准备 CCPD 数据
+
+```bash
+python scripts/prepare_ccpd.py --ccpd-dir /data/CCPD2019 --out-dir data/ccpd --limit 30000
+# CCPD2020 绿牌可单独再跑一次，输出到 data/ccpd_green，或把两个目录合并后一起转换
+```
+
+输出：
+
+```
+data/ccpd/
+├── det/images/{train,val}/*.jpg
+├── det/labels/{train,val}/*.txt     # YOLO 格式，class 0 = 车牌
+├── det/data.yaml
+├── rec/images/{train,val}/*.jpg     # 按四角点透视矫正后的车牌裁剪
+├── rec/labels.csv                   # path,text,split
+├── rec/charset.json
+└── stats.json
+```
+
+CCPD 文件名解析（`area-tilt-bbox-quad-number-brightness-blurriness.jpg`）、四角点顺序（右下→左下→左上→右上）与字符下标解码均在 `training/ccpd.py` 中实现；支持 7 位普通牌与 8 位新能源绿牌。
+
+### 5.2 训练检测器
+
+```bash
+python training/train_detector.py \
+  --data data/ccpd/det/data.yaml \
+  --model yolo26s.pt \          # 也可用 yolov8s.pt / yolo11s.pt；边缘场景可用 n 版本
+  --imgsz 640 --epochs 60 --batch 32 --device mps \
+  --name ccpd_det \
+  --out-pt models/plate_detector.pt \
+  --export-onnx models/plate_detector.onnx
+```
+
+> 生产建议：`imgsz=640`（小目标更稳）；数据量 2 万张以上；根据验证集 mAP50-95 与困难子集（倾斜、模糊、夜间）调参。训练完成后把 `models/plate_detector_meta.json` 里的 `class_names`/`num_classes` 同步到配置；使用 CCPD 转换脚本产出的单类模型时，可直接改用 `configs/ccpd.yaml`（`num_classes: 1, class_names: [plate]`，双层牌由宽高比判定）。
+
+### 5.3 训练识别器
+
+```bash
+python training/train_recognizer.py \
+  --labels data/ccpd/rec/labels.csv \
+  --out models/lprnet.pt \
+  --meta-out models/lprnet_meta.json \
+  --epochs 60 --batch-size 128 --lr 0.0015 --img-height 32 --img-width 128 \
+  --device auto --export-onnx models/lprnet.onnx
+```
+
+- 训练使用 CTC 损失 + 贪心解码验证整牌准确率；自动保存验证集最优 checkpoint。
+- 当前 PyTorch 在 MPS 上 `CTCLoss(zero_infinity=True)` 存在梯度 NaN 问题，脚本已改用 `zero_infinity=False` 并对非有限 loss 做跳过保护。
+- 训练完成后确认 `models/lprnet_meta.json` 的 `charset` 与 `img_height/img_width` 与 ONNX 输入一致。
+
+### 5.4 无 CCPD 时跑通合成数据（本仓库演示权重的生成方式）
+
+```bash
+python -m training.synthesize --out data/synthetic \
+  --scenes-train 800 --scenes-val 80 --rec-train 4000 --rec-val 400 --seed 42
+
+python training/train_recognizer.py --labels data/synthetic/rec/labels.csv \
+  --out models/lprnet.pt --meta-out models/lprnet_meta.json \
+  --epochs 55 --batch-size 64 --lr 0.0015 --device auto --seed 42 \
+  --export-onnx models/lprnet.onnx
+
+python training/train_detector.py --data data/synthetic/det/data.yaml \
+  --model yolo26n.pt --imgsz 416 --epochs 20 --batch 16 --device mps \
+  --out-pt models/plate_detector.pt --export-onnx models/plate_detector.onnx
+```
+
+### 5.5 评估与基准
+
+```bash
+python scripts/evaluate.py --dataset data/synthetic --split val
+python scripts/benchmark.py --images demo --runs 20
+```
+
+## 6. 配置说明（`configs/default.yaml`）
+
+| 配置 | 说明 |
+|---|---|
+| `detector.model_path` | 检测 ONNX 路径 |
+| `detector.input_size` | 输入尺寸（需为 32 的倍数；默认 416，生产建议 640） |
+| `detector.num_classes` / `class_names` | 类别数/名称；单类模型设为 `1 / [plate]` |
+| `detector.output_format` | `auto` / `v8`（YOLOv8/11/26 detect）/ `end2end`（NMS-free 输出） |
+| `detector.keypoints` | `0` 或 `4`（YOLO-pose 四角点） |
+| `detector.providers` | `cpu` / `coreml` / `cuda` / `openvino` / `tensorrt` |
+| `detector.double_layer_aspect` | 单类模型下，宽高比小于该值按双层牌处理（默认 2.0） |
+| `recognizer.img_height/img_width` | 识别输入尺寸；以 ONNX 静态输入为准，元数据兜底 |
+| `recognizer.double_layer_split` | 是否启用双层牌 2:5 拼接 |
+| `rules.min_confidence` | 整牌平均字符置信度阈值（默认 0.80） |
+| `rules.require_valid_pattern` | 是否强制号牌结构合法（默认 true） |
+| `rules.crop_margin` | 检测框外扩比例（默认 0.04） |
+
+## 7. 项目结构
+
+```
+cn-alpr/
+├── cn_alpr/                 # 运行时包
+│   ├── charset.py           # 中国车牌字符集（73 类，含 blank）
+│   ├── plate_rules.py       # 归一化、结构校验、拒识
+│   ├── ctc.py               # CTC 贪心解码 / 概率工具
+│   ├── image_ops.py         # letterbox、NMS、透视矫正、颜色估计、双层牌切分/拼接
+│   ├── detector.py          # ONNX YOLO 检测（v8/pose/end2end 输出解析）
+│   ├── recognizer.py        # ONNX LPRNet 识别
+│   ├── pipeline.py          # 检测 → 裁剪/矫正 → 识别 → 规则
+│   ├── visualize.py         # 中文标注绘制
+│   ├── service.py           # FastAPI 服务 + 内置网页
+│   └── cli.py               # 命令行入口
+├── training/
+│   ├── ccpd.py              # CCPD 文件名/四角点解析
+│   ├── synthesize.py        # 合成中国车牌场景与识别数据
+│   ├── lprnet.py            # LPRNet-CN 网络
+│   ├── rec_dataset.py       # 识别数据集与 CTC collate
+│   ├── train_recognizer.py  # 识别训练 + ONNX 导出
+│   ├── train_detector.py    # YOLO 检测训练 + ONNX 导出
+│   └── export_onnx.py       # 识别 checkpoint → ONNX
+├── scripts/
+│   ├── prepare_ccpd.py      # CCPD → YOLO + LPRNet 数据
+│   ├── evaluate.py          # 端到端评估
+│   └── benchmark.py         # 延迟基准
+├── tests/                   # 32 个单元测试（规则/CTC/输出解析/CCPD/合成/流水线/API）
+├── configs/default.yaml
+├── models/                  # 演示权重（ONNX + meta + pt）
+├── demo/                    # 演示图片与标注结果
+├── docs/                    # 架构、学术致谢、训练文档
+├── Dockerfile
+└── pyproject.toml
+```
+
+## 8. 与 ECCV 2018 原论文方案的关系
+
+| 环节 | 原论文（2018） | 本工程（CN-ALPR） |
+|---|---|---|
+| 车辆检测 | YOLOv2（Darknet）先检车 | **移除**，全图直接检车牌 |
+| 车牌检测 | WPOD-Net 回归仿射参数，240×80 矫正 | YOLO 检测（YOLOv8/11/26 微调；可选四角点）+ 框裁剪/透视矫正 |
+| 识别 | 改进 YOLO 的 OCR-Net，7 位拉丁字符 | 自研 **LPRNet-CN + CTC**，中国车牌 73 类字符集 |
+| 双层牌 | 不支持 | 上下行 2:5 拼接成一行识别 |
+| 后处理 | 无（仅阈值） | 中国车牌结构校验、新能源 8 位、特殊后缀、O/0 与 I/1 纠正、拒识 |
+| 部署 | Python 2.7 + Darknet + TensorFlow | Python 3 + ONNX Runtime + FastAPI |
+| 代码/权重 | 原论文实现与权重 | **全部重新编写/重新训练**，不含原仓库代码或权重 |
+
+更详细的致谢与边界说明见 [`docs/ATTRIBUTION.md`](docs/ATTRIBUTION.md)，架构设计见 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)，训练细节见 [`docs/TRAINING.md`](docs/TRAINING.md)。
+
+## 9. 已知限制
+
+1. **演示权重不是生产模型**：仅用合成数据训练，真实照片（尤其夜间、逆光、遮挡、远距离）效果会明显下降；生产必须用 CCPD + 自采数据重新训练。
+2. **省份字符仍是最容易错的部分**：真实场景建议保证车牌宽度 ≥ 100–120 px；或引入更高分辨率识别输入 / 省份专用分类头 / 多帧投票。
+3. **双层牌假设上下行为 2+5 布局**（大型车常见布局）；其他布局需扩展 `splice_double_layer` 的比例或训练专用模型。
+4. **未内置摩托车/低速车等特殊牌型的专用检测类**；可在检测训练时增加类别并在 `class_names` 中配置。
+5. **颜色估计是 HSV 启发式**，只作为辅助信息，不参与字符识别与合法性判定。
+6. **许可证**：本工程代码为 MIT；训练/导出脚本使用 Ultralytics YOLO（AGPL-3.0 或商业许可），自训练/导出的 YOLO 模型可能受 AGPL-3.0 约束；闭源商用前请评估或替换为许可兼容的检测器（如 YOLOX、RT-DETR、PaddleDetection 等）。
+7. **隐私合规**：车牌与车辆轨迹属于个人信息，采集、存储、传输请遵守《个人信息保护法》等法规；使用云端 API/VLM 时注意数据出境合规。

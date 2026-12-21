@@ -1,0 +1,19 @@
+{
+  "images": 80,
+  "runs": 40,
+  "mean_ms": 9.62,
+  "p50_ms": 8.79,
+  "p95_ms": 13.86,
+  "min_ms": 7.33,
+  "max_ms": 19.83,
+  "avg_plates": 1.05,
+  "providers": {
+    "detector": [
+      "cpu"
+    ],
+    "recognizer": [
+      "cpu"
+    ]
+  },
+  "input_size": 416
+}

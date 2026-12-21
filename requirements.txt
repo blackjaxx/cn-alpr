@@ -1,0 +1,9 @@
+# 运行时依赖（推理 / 服务）
+numpy>=1.24
+opencv-python-headless>=4.8
+onnxruntime>=1.16
+fastapi>=0.110
+uvicorn[standard]>=0.27
+python-multipart>=0.0.9
+PyYAML>=6.0
+Pillow>=10.0

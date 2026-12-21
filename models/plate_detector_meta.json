@@ -1,0 +1,14 @@
+{
+  "arch": "YOLO",
+  "base_model": "yolo26n.pt",
+  "input_size": 416,
+  "num_classes": 2,
+  "class_names": [
+    "single",
+    "double"
+  ],
+  "output_format": "auto",
+  "keypoints": 0,
+  "train_dir": "runs/detect/plate_det_demo",
+  "onnx": "models/plate_detector.onnx"
+}

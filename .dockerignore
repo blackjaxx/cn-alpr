@@ -1,0 +1,12 @@
+.venv
+.git
+.gitignore
+data
+runs
+tests
+training
+scripts
+docs
+*.pt
+__pycache__
+.pytest_cache

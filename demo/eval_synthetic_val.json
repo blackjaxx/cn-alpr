@@ -1,0 +1,25 @@
+{
+  "split": "val",
+  "images": 80,
+  "gt_plates": 84,
+  "detections": 84,
+  "accepted": 84,
+  "detection": {
+    "tp": 84,
+    "fp": 0,
+    "fn": 0,
+    "precision": 1.0,
+    "recall": 1.0
+  },
+  "plate_exact": 68,
+  "plate_exact_rate": 0.8095,
+  "image_exact": 64,
+  "image_exact_rate": 0.8,
+  "reject_reasons": {},
+  "latency_ms": {
+    "mean": 8.91,
+    "p50": 8.71,
+    "p95": 10.8
+  },
+  "note": "Synthetic/annotated dataset only; not a real-world accuracy claim."
+}
