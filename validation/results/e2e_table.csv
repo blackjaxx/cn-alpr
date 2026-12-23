@@ -1,0 +1,6 @@
+﻿method,kind,val_thr,accepted_P,accepted_R,accepted_F1,raw_P,raw_R,raw_F1,default_accepted_F1,default_raw_F1,mean_ms
+HyperLPR3 端到端（zero-shot）,zero-shot,0.85,0.766,0.964,0.8536,0.766,0.964,0.8536,0.8401,0.8401,20.18
+FastALPR（检测 + 拉丁 OCR，zero-shot）,zero-shot,0.25,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,14.32
+cn-alpr 演示管线（合成权重）,zero-shot,0.1,0.0985,0.0062,0.0117,0.0056,0.0068,0.0061,0.0134,0.0057,15.57
+cn-alpr 微调管线（YOLO26n + LPRNet32）,fine-tuned,0.7,0.5579,0.9518,0.7035,0.5447,0.9673,0.6969,0.6705,0.6382,18.32
+YOLO26n 微调检测 + ClearLPR 识别,fine-tuned,0.7,0.8663,0.9792,0.9193,0.8663,0.9792,0.9193,0.8499,0.8499,18.32

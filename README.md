@@ -45,7 +45,7 @@ pip install -e .            # 运行时依赖（推理 + 服务）
 pip install -r requirements-train.txt
 ```
 
-要求 Python 3.10+（已在 Python 3.13 / macOS arm64 验证）。仓库自带 `models/` 下的**合成数据演示权重**，可直接跑通；生产使用请按第 5 节在 CCPD / 自采数据上重新训练。
+要求 Python 3.10+（已在 Python 3.13 / macOS arm64 验证）。仓库自带 `models/` 下的**合成数据演示权重**，可直接跑通；生产使用请按第 6 节在 CCPD / 自采数据上重新训练。
 
 ### 3.2 命令行识别
 
@@ -122,7 +122,44 @@ docker run --rm -p 8000:8000 cn-alpr
 
 > 合成数据上的错误集中在省份字符，是因为演示场景中的车牌较小（宽 96–210 px）、省份字只有十几像素；这正说明真实场景必须用 CCPD/自采数据训练，并保证车牌分辨率。**不要把上述数字当作真实场景指标。**
 
-## 5. 训练自己的模型（推荐：CCPD + 自采数据）
+> 真实场景验证见下一节：在 **CRPD_double** 真实道路监控数据集上的完整验证（检测 / 端到端 / 识别 / 延迟 / 与 HyperLPR3、FastALPR、ClearLPR、传统 CV 的横向对比）。
+
+## 5. 真实数据验证（CRPD_double）
+
+在真实道路监控数据集 **CRPD_double**（train 4000 图 / 7999 牌，val 1000 / 1997，test 1102 / 2204，中小目标为主）上完成了全流程验证：检测 / 端到端 / 识别（oracle）/ 效率四类指标，与 HyperLPR3、FastALPR、传统 CV、ClearLPR 及本仓库演示权重横向对比。
+
+- 完整报告：[`validation/crpd_double_report.md`](validation/crpd_double_report.md)
+- 验证说明与复现步骤：[`validation/README.md`](validation/README.md)
+- 全部表格与图表：[`validation/results/tables.md`](validation/results/tables.md)、`validation/figures/01–17`
+
+**测试集结果摘要**（CRPD_double test，1102 图 / 2204 牌）
+
+| 维度 | 方法 | 关键指标 |
+|---|---|---|
+| 检测 | **YOLO26n 微调（本工程）** | AP50 **0.983** / AP75 0.970 / AP50:95 0.804 / F1 0.964 |
+| 检测（对照） | HyperLPR3 检测头（zero-shot） | AP50 0.948 / AP50:95 0.675 / F1 0.920 |
+| 检测（对照） | FastALPR 检测器（zero-shot） | AP50 0.903 / AP50:95 0.574 / F1 0.875 |
+| 检测（对照） | 传统 CV（HSV + 形态学 + 轮廓） | AP50 0.470 / AP50:95 0.285 / F1 0.591 |
+| 检测（对照） | 本仓库演示权重（合成数据 zero-shot） | AP50 0.039 / F1 0.138 |
+| 端到端（IoU>0.6 且文本全对） | **YOLO26n 微调 + ClearLPR** | P 0.866 / R 0.979 / **F1 0.919** |
+| 端到端 | HyperLPR3（zero-shot） | P 0.766 / R 0.964 / F1 0.854 |
+| 端到端 | **CN-ALPR 微调管线（YOLO26n + LPRNet-CN）** | P 0.558 / R 0.952 / F1 0.703 |
+| 端到端 | 本仓库演示权重 | F1 0.012 |
+| 识别（oracle 裁剪，clean n=2188） | ClearLPR（CCPD+CBLPRD） | 92.2% / CER 0.016 |
+| 识别（oracle 裁剪） | **LPRNet-CN 微调（32×128，本工程）** | 58.2% / CER 0.063 |
+| 识别（oracle 裁剪） | 本仓库演示权重 | 4.0% / CER 0.359 |
+| 延迟（M4 Max CPU，ONNX RT） | **CN-ALPR 微调管线** | 17.6 ms/图（HyperLPR3 22.1 ms；YOLO26n+ClearLPR 估算 13.2 ms） |
+
+**验证结论要点**
+
+1. **演示权重不可直接用于真实场景**（检测 AP50 0.039、端到端 F1 0.012、识别 4.0%）；经少量真实数据微调后，检测端达到 SOTA 级（AP50 0.983，超过 HyperLPR3 检测头），端到端 F1 提升到 0.703。
+2. **瓶颈在识别器的省份覆盖，而非检测或架构**：端到端错误中 95% 是"框对了但字认错"；914 个识别错误里 826 个（90.4%）是省份字符错。原因是 **CRPD 官方划分按区域分组、test 省份与 train 不重叠**（train 川牌占 60.4%，云/桂/宁/沪/赣/渝在 train 几乎为 0），LPRNet-CN 微调后川牌 92.4% vs 非川牌 22.0%。把识别器换成省份覆盖更全的 ClearLPR，同一检测器端到端 F1 即从 0.703 → 0.919。
+3. **拒识改进**：整牌平均置信度几乎不校准；改用省份字符熵 `h0≤0.1` 可在 60.1% 覆盖率下达到 87.4% 准确率（不拒识 58.2%），可直接落地为"低置信度转人工/多帧投票"。
+4. **改进优先级**：① 用省份/类型均衡的识别数据重训（`validation/scripts/crpd_single_crops.py` 已提供从 CRPD_single 均衡抽样 4912 张裁剪的脚本）；② 换/蒸馏省份覆盖更全的识别器；③ 省份熵拒识 + 多帧投票；④ 补双层牌/白牌/黄牌数据。
+
+> 说明：CRPD 官方划分为跨省泛化评测，微调模型的 test 数字偏保守；该结论与局限详见报告第 1.2、9 节。
+
+## 6. 训练自己的模型（推荐：CCPD + 自采数据）
 
 ### 5.1 准备 CCPD 数据
 
@@ -172,6 +209,7 @@ python training/train_recognizer.py \
 ```
 
 - 训练使用 CTC 损失 + 贪心解码验证整牌准确率；自动保存验证集最优 checkpoint。
+- 支持 `--init models/lprnet.pt` 从已有 checkpoint 初始化权重（微调/继续训练），例如在 CRPD_double 上微调时即用此方式从合成权重初始化。
 - 当前 PyTorch 在 MPS 上 `CTCLoss(zero_infinity=True)` 存在梯度 NaN 问题，脚本已改用 `zero_infinity=False` 并对非有限 loss 做跳过保护。
 - 训练完成后确认 `models/lprnet_meta.json` 的 `charset` 与 `img_height/img_width` 与 ONNX 输入一致。
 
@@ -198,7 +236,7 @@ python scripts/evaluate.py --dataset data/synthetic --split val
 python scripts/benchmark.py --images demo --runs 20
 ```
 
-## 6. 配置说明（`configs/default.yaml`）
+## 7. 配置说明（`configs/default.yaml`）
 
 | 配置 | 说明 |
 |---|---|
@@ -215,7 +253,7 @@ python scripts/benchmark.py --images demo --runs 20
 | `rules.require_valid_pattern` | 是否强制号牌结构合法（默认 true） |
 | `rules.crop_margin` | 检测框外扩比例（默认 0.04） |
 
-## 7. 项目结构
+## 8. 项目结构
 
 ```
 cn-alpr/
@@ -247,11 +285,18 @@ cn-alpr/
 ├── models/                  # 演示权重（ONNX + meta + pt）
 ├── demo/                    # 演示图片与标注结果
 ├── docs/                    # 架构、学术致谢、训练文档
+├── validation/              # 真实数据验证：CRPD_double 报告、图表、结果表、评测脚本
+│   ├── crpd_double_report.md
+│   ├── README.md            # 验证说明与复现步骤
+│   ├── figures/             # 17 张对比图
+│   ├── results/             # summary.json / tables.md / 主表 CSV
+│   ├── scripts/             # 数据准备、推理、评测、出图、计时脚本
+│   └── configs/             # 微调权重推理配置模板
 ├── Dockerfile
 └── pyproject.toml
 ```
 
-## 8. 与 ECCV 2018 原论文方案的关系
+## 9. 与 ECCV 2018 原论文方案的关系
 
 | 环节 | 原论文（2018） | 本工程（CN-ALPR） |
 |---|---|---|
@@ -263,12 +308,12 @@ cn-alpr/
 | 部署 | Python 2.7 + Darknet + TensorFlow | Python 3 + ONNX Runtime + FastAPI |
 | 代码/权重 | 原论文实现与权重 | **全部重新编写/重新训练**，不含原仓库代码或权重 |
 
-更详细的致谢与边界说明见 [`docs/ATTRIBUTION.md`](docs/ATTRIBUTION.md)，架构设计见 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)，训练细节见 [`docs/TRAINING.md`](docs/TRAINING.md)。
+更详细的致谢与边界说明见 [`docs/ATTRIBUTION.md`](docs/ATTRIBUTION.md)，架构设计见 [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)，训练细节见 [`docs/TRAINING.md`](docs/TRAINING.md)，真实数据验证见 [`validation/crpd_double_report.md`](validation/crpd_double_report.md)。
 
-## 9. 已知限制
+## 10. 已知限制
 
 1. **演示权重不是生产模型**：仅用合成数据训练，真实照片（尤其夜间、逆光、遮挡、远距离）效果会明显下降；生产必须用 CCPD + 自采数据重新训练。
-2. **省份字符仍是最容易错的部分**：真实场景建议保证车牌宽度 ≥ 100–120 px；或引入更高分辨率识别输入 / 省份专用分类头 / 多帧投票。
+2. **省份字符仍是最容易错的部分**：CRPD_double 验证中 90.4% 的识别错误是省份字符错，且模型对训练集未覆盖的省份准确率会断崖式下跌（川牌 92.4% vs 非川牌 22.0%）。真实场景建议：训练数据按省份/车牌类型均衡、保证车牌宽度 ≥ 100–120 px、使用省份熵拒识（见 `validation/` 报告第 7 节）或多帧投票。
 3. **双层牌假设上下行为 2+5 布局**（大型车常见布局）；其他布局需扩展 `splice_double_layer` 的比例或训练专用模型。
 4. **未内置摩托车/低速车等特殊牌型的专用检测类**；可在检测训练时增加类别并在 `class_names` 中配置。
 5. **颜色估计是 HSV 启发式**，只作为辅助信息，不参与字符识别与合法性判定。

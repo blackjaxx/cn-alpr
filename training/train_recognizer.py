@@ -160,6 +160,10 @@ def train(args: argparse.Namespace) -> dict:
     val_loader = DataLoader(val_ds, batch_size=args.batch_size, shuffle=False, num_workers=0, collate_fn=collate_fn)
 
     model = LPRNet(num_classes=len(charset), dropout=args.dropout).to(device)
+    if getattr(args, "init", None):
+        ckpt = torch.load(args.init, map_location="cpu", weights_only=False)
+        model.load_state_dict(ckpt["state_dict"])
+        print(f"[info] 从 {args.init} 初始化权重 (val_acc={ckpt.get('val_acc')})")
     print(f"[info] LPRNet 参数量: {count_parameters(model) / 1e6:.2f}M")
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=args.weight_decay)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=max(1, args.epochs), eta_min=args.lr * 0.02)
@@ -257,6 +261,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--export-onnx", default=None, help="导出 ONNX 路径")
     p.add_argument("--meta-out", default=None, help="元数据 JSON 路径（默认与 checkpoint 同名）")
     p.add_argument("--opset", type=int, default=17)
+    p.add_argument("--init", default=None, help="从已有 checkpoint 初始化权重（微调用）")
     return p
 
 

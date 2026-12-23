@@ -1,0 +1,43 @@
+# CN-ALPR 在 CRPD_double 微调权重上的推理配置模板
+#
+# 使用方法：
+#   1. 把下面所有 /ABS/PATH 替换为仓库中 validation/ 目录的绝对路径
+#      （config 中的相对路径按 cn-alpr 工程根目录解析，因此这里写绝对路径最稳妥）
+#   2. 复制为 validation/configs/crpd_finetuned.yaml 后使用：
+#        python validation/scripts/run_cn_alpr.py --config validation/configs/crpd_finetuned.yaml ...
+#
+# 说明：本模板对应「YOLO26n（CRPD train 微调）+ LPRNet-CN（CRPD train clean 微调，32×128）」管线；
+#      run_cn_alpr.py 会在加载后把 detector.conf_threshold 覆盖为命令行 --conf 的值。
+
+detector:
+  model_path: /ABS/PATH/validation/work/models/yolo26n_crpd.onnx
+  input_size: 640
+  conf_threshold: 0.25
+  iou_threshold: 0.45
+  num_classes: 2
+  class_names: [single, double]
+  output_format: auto
+  keypoints: 0
+  providers: [cpu]
+  max_detections: 20
+  double_layer_aspect: 2.0
+
+recognizer:
+  model_path: /ABS/PATH/validation/work/models/lprnet_crpd.onnx
+  meta_path: /ABS/PATH/validation/work/models/lprnet_crpd_meta.json
+  img_height: 32
+  img_width: 128
+  providers: [cpu]
+  double_layer_split: true
+
+rules:
+  min_confidence: 0.80
+  require_valid_pattern: true
+  accept_green: true
+  accept_special: true
+  crop_margin: 0.04
+
+service:
+  host: 127.0.0.1
+  port: 8000
+  max_upload_mb: 10

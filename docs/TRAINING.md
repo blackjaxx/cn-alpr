@@ -118,6 +118,21 @@ python training/train_recognizer.py \
 - 无 RNN，4.54M 参数；CTC blank=0；
 - 字符集默认 73 类（含 blank），可用 `--charset` 指定自定义 JSON。
 
+### 3.1.1 从已有 checkpoint 微调（`--init`）
+
+`train_recognizer.py` 支持 `--init <ckpt>` 从已有 checkpoint 初始化权重（只加载 `state_dict`，优化器与轮数重新开始），适用于在真实数据上微调演示权重或继续训练：
+
+```bash
+python training/train_recognizer.py \
+  --labels data/ccpd/rec/labels.csv \
+  --init models/lprnet.pt \
+  --out models/lprnet_ft.pt --meta-out models/lprnet_ft_meta.json \
+  --img-height 32 --img-width 128 --epochs 24 --batch-size 128 --lr 0.0005 \
+  --device auto --export-onnx models/lprnet_ft.onnx
+```
+
+> 建议微调学习率比从头训练小一个量级（如 5e-4）；输入尺寸应与数据中车牌框的实际分辨率匹配（CRPD_double 框高中位 37 px，32×128 优于 48×160）。完整示例见 [`validation/README.md`](../validation/README.md)。
+
 ### 3.2 训练细节
 
 - 损失：`nn.CTCLoss(blank=0, zero_infinity=False)`；
@@ -166,6 +181,10 @@ python scripts/evaluate.py --dataset data/synthetic --split val
 | 主要错误 | 省份简称混淆（小图/低分辨率导致），字母数字基本正确 |
 
 > 再次强调：以上是**合成数据**结果，不能作为真实场景精度。真实场景请在 CCPD + 自采数据上重新训练并评估。
+
+### 4.2.1 真实数据验证（CRPD_double）
+
+在真实道路监控数据集 CRPD_double 上的完整验证（检测 / 端到端 / 识别 / 延迟，与 HyperLPR3、FastALPR、传统 CV、ClearLPR 横向对比）见 [`validation/crpd_double_report.md`](../validation/crpd_double_report.md) 与 [`validation/README.md`](../validation/README.md)。关键数字：微调 YOLO26n 检测 AP50 0.983 / F1 0.964；CN-ALPR 微调管线端到端 F1 0.703（R 0.952）；识别 oracle 整牌准确率 58.2%（受 CRPD 官方划分跨省影响：川牌 92.4% vs 非川牌 22.0%）；单图延迟 17.6 ms（M4 Max CPU）。
 
 ### 4.3 生产验收建议
 
