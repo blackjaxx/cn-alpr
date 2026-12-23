@@ -1,5 +1,7 @@
 # 如何核验本验证结果（VERIFY）
 
+> 语言：[**简体中文**](VERIFY.md) | [English](VERIFY.en.md)
+
 本文件回答一个问题：**第三方如何确认 `validation/` 里的数字、表格和图表是真实可复现的，而不是"写出来的"？**
 
 核验分 4 级，由轻到重：**① 文件完整性（秒级，不需要数据集）→ ② 指标独立复算（分钟级，需要 CRPD 数据集）→ ③ 推理重跑 → ④ 训练重跑**。
@@ -17,7 +19,7 @@
 | 汇总结果 | 全部指标的结构化结果 | `results/summary.json`、`results/tables.md`、`results/*_table.csv` | `scripts/eval_all.py` 重算；`verify_results.py` 逐项比对 |
 | 图表 | 17 张对比图 | `figures/01–17*.png` | `scripts/fig_*.py` 由 `summary.json` + `results/raw` 重新生成 |
 | 运行环境 | 依赖版本、硬件、计时口径 | `env/system-info.txt`、`env/pip-freeze-*.txt` | 对照复现 |
-| 完整性 | 图表、结果、原始输出、日志、环境、脚本与文档的 SHA-256 | `MANIFEST.sha256`（85 个文件） | `sha256sum -c` 或 `verify_results.py --checksums-only` |
+| 完整性 | 图表、结果、原始输出、日志、环境、脚本与文档的 SHA-256 | `MANIFEST.sha256`（88 个文件） | `sha256sum -c` 或 `verify_results.py --checksums-only` |
 
 **原始输出格式**（便于人工抽查）：
 
@@ -48,7 +50,7 @@ sha256sum -c MANIFEST.sha256            # Linux；macOS 用: shasum -a 256 -c MA
 python scripts/verify_results.py --checksums-only
 ```
 
-期望：`校验 85 个文件，失败 0 个`。该清单覆盖 `figures/`、`results/`（含 `raw/`）、`logs/`、`env/`、`configs/`、`scripts/` 以及 `README.md`、`VERIFY.md`、`crpd_double_report.md`。
+期望：`校验 88 个文件，失败 0 个`。该清单覆盖 `figures/`、`results/`（含 `raw/`）、`logs/`、`env/`、`configs/`、`scripts/` 以及 `README*.md`、`VERIFY*.md`、`crpd_double_report*.md`。
 
 > 作用：确认你拿到的图表、汇总表、原始预测、日志与生成 `MANIFEST.sha256` 时一致，没有被改动或替换。
 

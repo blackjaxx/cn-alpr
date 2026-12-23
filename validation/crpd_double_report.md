@@ -1,5 +1,7 @@
 # CRPD_double 算法验证报告
 
+> 语言：[**简体中文**](crpd_double_report.md) | [English](crpd_double_report.en.md)
+
 **验证对象**：`cn-alpr`（自研国产车牌检测 + 识别工程，参考 ECCV 2018 论文思想重写）
 **验证数据集**：CRPD（Chinese Road Plate Dataset）`CRPD_double` 真实道路监控子集
 **日期**：2026-12-22
@@ -26,7 +28,7 @@
 
 ### 1.1 数据集概况
 
-来源：`/Users/baigeer/Desktop/CRPD_all/CRPD_double`，真实道路监控场景，每图约 2 个车牌，图像以 1920×1080 为主。标注格式为 4 点多边形 + 类型 + 文本：`x1 y1 x2 y2 x3 y3 x4 y4 type content`，`type`：0 蓝牌 / 1 单层黄牌 / 2 双层黄牌 / 3 白牌；文本中的 `字` 为不可辨认占位符。
+来源：CRPD 官方发布的 `CRPD_double` 子集（本地路径由环境变量 `CRPD_DOUBLE_DIR` 指定），真实道路监控场景，每图约 2 个车牌，图像以 1920×1080 为主。标注格式为 4 点多边形 + 类型 + 文本：`x1 y1 x2 y2 x3 y3 x4 y4 type content`，`type`：0 蓝牌 / 1 单层黄牌 / 2 双层黄牌 / 3 白牌；文本中的 `字` 为不可辨认占位符。
 
 | 划分 | 图像数 | 车牌数 | clean 车牌数 | 蓝 | 单层黄 | 双层黄 | 白 |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -415,7 +417,7 @@ $PY scripts/fig_qualitative.py
 | `figures/01–17*.png` | 17 张对比图（数据集、PR、F1-conf、分层、端到端、识别、错误归因、省份、样例、拒识、方法并排） |
 | `logs/` | YOLO 逐轮指标 `yolo26n_crpd_results.csv`、清理后的训练日志、LPRNet 训练日志、`eval_all.log` |
 | `env/` | `system-info.txt`（OS/硬件/Python/依赖/计时口径）、两份 `pip-freeze-*.txt` |
-| `MANIFEST.sha256` | 图表、结果、原始输出、日志、环境、配置、脚本与文档（85 个文件）的 SHA-256 清单 |
+| `MANIFEST.sha256` | 图表、结果、原始输出、日志、环境、配置、脚本与文档（88 个文件）的 SHA-256 清单 |
 | `scripts/` | 数据准备、推理、评测、核验、出图、计时脚本（22 个，含 `verify_results.py`） |
 | `configs/crpd_finetuned.example.yaml` | cn-alpr 在 CRPD 微调权重上的推理配置模板 |
 

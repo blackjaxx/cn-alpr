@@ -1,5 +1,7 @@
 # CN-ALPR 真实数据验证（CRPD_double）
 
+> 语言：[**简体中文**](README.md) | [English](README.en.md)
+
 本目录记录 CN-ALPR 在真实道路监控数据集 **CRPD_double** 上的完整算法验证：验证流程、评价指标口径、全部结果表与对比图、与可比基线（HyperLPR3、FastALPR、传统 CV、ClearLPR、演示权重）的横向对比，以及结论与改进方向。
 
 | 文档 / 目录 | 内容 |
@@ -13,7 +15,7 @@
 | `figures/` | 17 张对比图（`01`–`17`，报告正文内嵌） |
 | `logs/` | 训练日志（YOLO 逐轮 `yolo26n_crpd_results.csv`、清理后的训练日志、LPRNet 训练日志、`eval_all.log`） |
 | `env/` | 验证环境：`system-info.txt`（OS/硬件/Python/依赖/计时口径）、`pip-freeze-cn-alpr.txt`、`pip-freeze-baseline.txt` |
-| `MANIFEST.sha256` | 图表、结果、原始输出、日志、环境、配置、脚本与文档（共 85 个文件）的 SHA-256 清单 |
+| `MANIFEST.sha256` | 图表、结果、原始输出、日志、环境、配置、脚本与文档（共 88 个文件）的 SHA-256 清单 |
 | `scripts/` | 数据准备、推理、评测、核验、出图、计时脚本（22 个，见下文清单） |
 | `configs/crpd_finetuned.example.yaml` | 微调权重上的 cn-alpr 推理配置模板 |
 
@@ -213,7 +215,7 @@ validation/research/clearlpr/
 ```bash
 cd validation
 # Level 0：文件完整性（不需要数据集，秒级）
-python scripts/verify_results.py --checksums-only      # 85 个文件 SHA-256 全部通过
+python scripts/verify_results.py --checksums-only      # 88 个文件 SHA-256 全部通过
 
 # Level 1：指标独立复算（需要自己下载的 CRPD_double）
 export CRPD_DOUBLE_DIR=/path/to/CRPD_double

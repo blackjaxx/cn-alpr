@@ -8,6 +8,10 @@
 
 ---
 
+> **English documentation**: validation report [`validation/crpd_double_report.en.md`](validation/crpd_double_report.en.md) · verification guide [`validation/VERIFY.en.md`](validation/VERIFY.en.md) · validation overview [`validation/README.en.md`](validation/README.en.md)
+
+---
+
 ## 1. 特性
 
 - **全图车牌检测**：去掉“车辆检测”中间阶段，直接检测车牌；支持 YOLOv8 / YOLO11 / YOLO26 等 YOLO 检测模型，也支持 YOLO-pose 四角点模型（透视矫正）。
@@ -128,9 +132,9 @@ docker run --rm -p 8000:8000 cn-alpr
 
 在真实道路监控数据集 **CRPD_double**（train 4000 图 / 7999 牌，val 1000 / 1997，test 1102 / 2204，中小目标为主）上完成了全流程验证：检测 / 端到端 / 识别（oracle）/ 效率四类指标，与 HyperLPR3、FastALPR、传统 CV、ClearLPR 及本仓库演示权重横向对比。
 
-- 完整报告：[`validation/crpd_double_report.md`](validation/crpd_double_report.md)
-- 验证说明与复现步骤：[`validation/README.md`](validation/README.md)
-- **如何核验（是否真实结果）**：[`validation/VERIFY.md`](validation/VERIFY.md) — 证据链、文件 SHA-256 清单、指标独立复算脚本（`validation/scripts/verify_results.py`，310 项指标 0 不一致）
+- 完整报告：[`validation/crpd_double_report.md`](validation/crpd_double_report.md)（English: [`crpd_double_report.en.md`](validation/crpd_double_report.en.md)）
+- 验证说明与复现步骤：[`validation/README.md`](validation/README.md)（English: [`README.en.md`](validation/README.en.md)）
+- **如何核验（是否真实结果）**：[`validation/VERIFY.md`](validation/VERIFY.md)（English: [`VERIFY.en.md`](validation/VERIFY.en.md)）— 证据链、文件 SHA-256 清单、指标独立复算脚本（`validation/scripts/verify_results.py`，310 项指标 0 不一致）
 - 全部表格与图表：[`validation/results/tables.md`](validation/results/tables.md)、`validation/figures/01–17`
 - 证据文件：原始预测 `validation/results/raw/`、训练日志 `validation/logs/`、环境与依赖 `validation/env/`、校验和 `validation/MANIFEST.sha256`
 
@@ -288,9 +292,9 @@ cn-alpr/
 ├── demo/                    # 演示图片与标注结果
 ├── docs/                    # 架构、学术致谢、训练文档
 ├── validation/              # 真实数据验证：CRPD_double 报告、图表、结果表、原始输出、评测脚本
-│   ├── crpd_double_report.md
-│   ├── README.md            # 验证说明与复现步骤
-│   ├── VERIFY.md            # 独立核验指南（证据链 / 复算 / 重跑）
+│   ├── crpd_double_report.md / .en.md   # 验证报告（中文 / English）
+│   ├── README.md / README.en.md         # 验证说明与复现步骤（中文 / English）
+│   ├── VERIFY.md / VERIFY.en.md         # 独立核验指南（证据链 / 复算 / 重跑）
 │   ├── MANIFEST.sha256      # 数据类文件 SHA-256 清单
 │   ├── figures/             # 17 张对比图
 │   ├── results/             # summary.json / tables.md / 主表 CSV / raw 原始预测
