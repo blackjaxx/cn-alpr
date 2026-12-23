@@ -1,0 +1,16 @@
+[det] demo       AP50=0.039 AP50-95=0.020 val_thr=0.10 P=0.135 R=0.142 F1=0.138
+[det] classical  AP50=0.470 AP50-95=0.285 val_thr=0.50 P=0.730 R=0.497 F1=0.591
+[det] fastalpr   AP50=0.903 AP50-95=0.574 val_thr=0.25 P=0.873 R=0.878 F1=0.875
+[det] hyperlpr3  AP50=0.948 AP50-95=0.675 val_thr=0.85 P=0.874 R=0.970 F1=0.920
+[det] yolo26n    AP50=0.983 AP50-95=0.804 val_thr=0.70 P=0.948 R=0.981 F1=0.964
+[e2e] hyperlpr3  thr=0.85 accepted P=0.766 R=0.964 F1=0.854 | raw P=0.766 R=0.964 F1=0.854
+[e2e] fastalpr   thr=0.25 accepted P=0.000 R=0.000 F1=0.000 | raw P=0.000 R=0.000 F1=0.000
+[e2e] demo       thr=0.10 accepted P=0.098 R=0.006 F1=0.012 | raw P=0.006 R=0.007 F1=0.006
+[e2e] finetuned  thr=0.70 accepted P=0.558 R=0.952 F1=0.703 | raw P=0.545 R=0.967 F1=0.697
+[e2e] hybrid     thr=0.70 accepted P=0.866 R=0.979 F1=0.919 | raw P=0.866 R=0.979 F1=0.919
+[rec] demo             exact=0.0398 CER=0.3594 acc=0.384 acc|acc=0.1024
+[rec] lprnet32         exact=0.5823 CER=0.0633 acc=0.991 acc|acc=0.5876
+[rec] lprnet48         exact=0.5731 CER=0.0648 acc=0.981 acc|acc=0.5841
+[rec] clearlpr_ccpd    exact=0.7943 CER=0.0919 acc=1.000 acc|acc=0.7943
+[rec] clearlpr_cblprd  exact=0.9223 CER=0.0159 acc=1.000 acc|acc=0.9223
+saved summary.json and csv tables

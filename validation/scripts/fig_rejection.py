@@ -16,13 +16,19 @@ plt.rcParams["axes.unicode_minus"] = False
 
 ROOT = Path(__file__).resolve().parents[1]
 RES = ROOT / "results"
-FIGS = ROOT / "figs"
+
+
+def rpath(name: str) -> Path:
+    """优先读取 results/ 下的新结果；否则读取随仓库分发的 results/raw/ 原始输出。"""
+    p = RES / name
+    return p if p.exists() else RES / "raw" / name
+FIGS = ROOT / "figures"
 
 
 def main() -> None:
-    ent_all = json.loads((RES / "lprnet_crpd_entropy.json").read_text(encoding="utf-8"))
+    ent_all = json.loads((rpath("lprnet_crpd_entropy.json")).read_text(encoding="utf-8"))
     ent = [e for e in ent_all if e["clean"]]
-    recs = [r for r in json.loads((RES / "lprnet_crpd_test_rec.json").read_text(encoding="utf-8"))["records"] if r["clean"]]
+    recs = [r for r in json.loads((rpath("lprnet_crpd_test_rec.json")).read_text(encoding="utf-8"))["records"] if r["clean"]]
     assert len(ent) == len(recs), (len(ent), len(recs))
     conf_map = {(r["image"], r["plate_idx"]): r for r in recs}
     # 记录顺序与 records 一致，直接按顺序配对

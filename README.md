@@ -130,7 +130,9 @@ docker run --rm -p 8000:8000 cn-alpr
 
 - 完整报告：[`validation/crpd_double_report.md`](validation/crpd_double_report.md)
 - 验证说明与复现步骤：[`validation/README.md`](validation/README.md)
+- **如何核验（是否真实结果）**：[`validation/VERIFY.md`](validation/VERIFY.md) — 证据链、文件 SHA-256 清单、指标独立复算脚本（`validation/scripts/verify_results.py`，310 项指标 0 不一致）
 - 全部表格与图表：[`validation/results/tables.md`](validation/results/tables.md)、`validation/figures/01–17`
+- 证据文件：原始预测 `validation/results/raw/`、训练日志 `validation/logs/`、环境与依赖 `validation/env/`、校验和 `validation/MANIFEST.sha256`
 
 **测试集结果摘要**（CRPD_double test，1102 图 / 2204 牌）
 
@@ -161,7 +163,7 @@ docker run --rm -p 8000:8000 cn-alpr
 
 ## 6. 训练自己的模型（推荐：CCPD + 自采数据）
 
-### 5.1 准备 CCPD 数据
+### 6.1 准备 CCPD 数据
 
 ```bash
 python scripts/prepare_ccpd.py --ccpd-dir /data/CCPD2019 --out-dir data/ccpd --limit 30000
@@ -183,7 +185,7 @@ data/ccpd/
 
 CCPD 文件名解析（`area-tilt-bbox-quad-number-brightness-blurriness.jpg`）、四角点顺序（右下→左下→左上→右上）与字符下标解码均在 `training/ccpd.py` 中实现；支持 7 位普通牌与 8 位新能源绿牌。
 
-### 5.2 训练检测器
+### 6.2 训练检测器
 
 ```bash
 python training/train_detector.py \
@@ -197,7 +199,7 @@ python training/train_detector.py \
 
 > 生产建议：`imgsz=640`（小目标更稳）；数据量 2 万张以上；根据验证集 mAP50-95 与困难子集（倾斜、模糊、夜间）调参。训练完成后把 `models/plate_detector_meta.json` 里的 `class_names`/`num_classes` 同步到配置；使用 CCPD 转换脚本产出的单类模型时，可直接改用 `configs/ccpd.yaml`（`num_classes: 1, class_names: [plate]`，双层牌由宽高比判定）。
 
-### 5.3 训练识别器
+### 6.3 训练识别器
 
 ```bash
 python training/train_recognizer.py \
@@ -213,7 +215,7 @@ python training/train_recognizer.py \
 - 当前 PyTorch 在 MPS 上 `CTCLoss(zero_infinity=True)` 存在梯度 NaN 问题，脚本已改用 `zero_infinity=False` 并对非有限 loss 做跳过保护。
 - 训练完成后确认 `models/lprnet_meta.json` 的 `charset` 与 `img_height/img_width` 与 ONNX 输入一致。
 
-### 5.4 无 CCPD 时跑通合成数据（本仓库演示权重的生成方式）
+### 6.4 无 CCPD 时跑通合成数据（本仓库演示权重的生成方式）
 
 ```bash
 python -m training.synthesize --out data/synthetic \
@@ -229,7 +231,7 @@ python training/train_detector.py --data data/synthetic/det/data.yaml \
   --out-pt models/plate_detector.pt --export-onnx models/plate_detector.onnx
 ```
 
-### 5.5 评估与基准
+### 6.5 评估与基准
 
 ```bash
 python scripts/evaluate.py --dataset data/synthetic --split val
@@ -285,12 +287,16 @@ cn-alpr/
 ├── models/                  # 演示权重（ONNX + meta + pt）
 ├── demo/                    # 演示图片与标注结果
 ├── docs/                    # 架构、学术致谢、训练文档
-├── validation/              # 真实数据验证：CRPD_double 报告、图表、结果表、评测脚本
+├── validation/              # 真实数据验证：CRPD_double 报告、图表、结果表、原始输出、评测脚本
 │   ├── crpd_double_report.md
 │   ├── README.md            # 验证说明与复现步骤
+│   ├── VERIFY.md            # 独立核验指南（证据链 / 复算 / 重跑）
+│   ├── MANIFEST.sha256      # 数据类文件 SHA-256 清单
 │   ├── figures/             # 17 张对比图
-│   ├── results/             # summary.json / tables.md / 主表 CSV
-│   ├── scripts/             # 数据准备、推理、评测、出图、计时脚本
+│   ├── results/             # summary.json / tables.md / 主表 CSV / raw 原始预测
+│   ├── logs/                # 训练日志与逐轮指标
+│   ├── env/                 # 环境、依赖版本、计时口径
+│   ├── scripts/             # 数据准备、推理、评测、核验、出图、计时脚本
 │   └── configs/             # 微调权重推理配置模板
 ├── Dockerfile
 └── pyproject.toml

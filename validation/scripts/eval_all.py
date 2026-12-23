@@ -16,6 +16,12 @@ import metrics as M  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 RES = ROOT / "results"
+
+
+def rpath(name: str) -> Path:
+    """优先读取 results/ 下的新结果；否则读取随仓库分发的 results/raw/ 原始输出。"""
+    p = RES / name
+    return p if p.exists() else RES / "raw" / name
 WORK = ROOT / "work" / "crpd_double"
 
 DET_METHODS = [
@@ -57,14 +63,14 @@ def main() -> int:
     summary = {"detection": {}, "detection_val": {}, "e2e": {}, "recognition": {}}
 
     for key, name, fname, vname, kind in DET_METHODS:
-        path = RES / fname
+        path = rpath(fname)
         if not path.exists():
             print("skip missing", fname)
             continue
         payload = json.loads(path.read_text(encoding="utf-8"))
         preds = payload["images"]
         res = M.evaluate_detection(preds, gt, score_thr=0.5)
-        thr, val_res = pick_val_thr(RES / vname, gt_val)
+        thr, val_res = pick_val_thr(rpath(vname), gt_val)
         s, tp, fp, ign, n_gt = M._collect(preds, gt, 0.5)
         at_val = M.pr_f1_at_threshold(s, tp, fp, ign, n_gt, thr)
         res.update({"name": name, "kind": kind, "timing_ms": payload.get("timing_ms", {}),
@@ -75,13 +81,13 @@ def main() -> int:
         print(f"[det] {key:10s} AP50={res['ap50']:.3f} AP50-95={res['ap50_95']:.3f} val_thr={thr:.2f} P={at_val['precision']:.3f} R={at_val['recall']:.3f} F1={at_val['f1']:.3f}")
 
     for key, name, fname, vname, kind in E2E_METHODS:
-        path = RES / fname
+        path = rpath(fname)
         if not path.exists():
             print("skip missing", fname)
             continue
         payload = json.loads(path.read_text(encoding="utf-8"))
         preds = payload["images"]
-        thr, _ = pick_val_thr(RES / vname, gt_val)
+        thr, _ = pick_val_thr(rpath(vname), gt_val)
         res = {
             "name": name,
             "kind": kind,
@@ -98,7 +104,7 @@ def main() -> int:
         print(f"[e2e] {key:10s} thr={thr:.2f} accepted P={a['precision']:.3f} R={a['recall']:.3f} F1={a['f1']:.3f} | raw P={res['raw']['precision']:.3f} R={res['raw']['recall']:.3f} F1={res['raw']['f1']:.3f}")
 
     for key, name, fname, kind in REC_METHODS:
-        path = RES / fname
+        path = rpath(fname)
         if not path.exists():
             print("skip missing", fname)
             continue

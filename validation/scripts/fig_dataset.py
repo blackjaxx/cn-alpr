@@ -20,7 +20,7 @@ plt.rcParams["axes.unicode_minus"] = False
 
 ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / "work" / "crpd_double"
-FIGS = ROOT / "figs"
+FIGS = ROOT / "figures"
 SRC = Path(os.environ.get("CRPD_DOUBLE_DIR", str(Path(__file__).resolve().parents[2] / "data" / "CRPD_double")))
 
 TYPE_NAMES = {0: "蓝牌(0)", 1: "单层黄牌(1)", 2: "双层黄牌(2)", 3: "白牌(3)"}

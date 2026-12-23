@@ -3,7 +3,7 @@
 **验证对象**：`cn-alpr`（自研国产车牌检测 + 识别工程，参考 ECCV 2018 论文思想重写）
 **验证数据集**：CRPD（Chinese Road Plate Dataset）`CRPD_double` 真实道路监控子集
 **日期**：2026-12-22
-**配套文档**：复现步骤、环境依赖与脚本清单见 [`validation/README.md`](README.md)；全部表格见 [`validation/results/tables.md`](results/tables.md)；结构化结果见 [`validation/results/summary.json`](results/summary.json)。
+**配套文档**：复现步骤、环境依赖与脚本清单见 [`validation/README.md`](README.md)；独立核验方法（文件校验和、指标复算、证据链）见 [`validation/VERIFY.md`](VERIFY.md)；全部表格见 [`validation/results/tables.md`](results/tables.md)；结构化结果见 [`validation/results/summary.json`](results/summary.json)。
 
 > 说明：本报告中的图片、表格与数字均由 `validation/scripts/` 下的脚本生成，与 `validation/results/summary.json` 完全一致。
 
@@ -148,8 +148,8 @@ $PY scripts/fig_qualitative.py
 
 | 组件 | 配置 |
 |---|---|
-| 检测器 | Ultralytics YOLO26n（`yolo26n.pt` 初始化），输入 640，2 类（single/double），batch 16，SGD/AdamW 默认，计划 30 轮，**实际跑到第 18 轮**（第 19 轮因瞬态读取错误中断），取 val 最佳 epoch 17 `best.pt` 导出 ONNX |
-| 识别器 | LPRNet-CN（`cn-alpr` 自带结构），从 `lprnet.pt` 初始化在 CRPD train clean 上微调：32×128 共 24 轮（val 61.75%）、48×160 共 36 轮（val 58.7%）；报告主用 32×128 |
+| 检测器 | Ultralytics YOLO26n（`yolo26n.pt` 初始化），输入 640，2 类（single/double），batch 32，`optimizer=auto`（自动选 AdamW，lr≈1.67e-3），seed 42，MPS，计划 30 轮，**实际跑到第 18 轮**（第 19 轮因瞬态读取错误中断），取 val 最佳 epoch 17 `best.pt` 导出 ONNX |
+| 识别器 | LPRNet-CN（`cn-alpr` 自带结构），从 `lprnet.pt` 初始化（`--init`）在 CRPD train clean（7664）上微调，lr 8e-4 余弦退火、batch 128：32×128 共 24 轮（best val_acc 61.75%）、48×160 共 36 轮（best val_acc 58.70%）；报告主用 32×128 |
 | 演示权重 | `cn-alpr` 仓库自带合成数据权重（zero-shot，未用 CRPD 任何数据） |
 | 基线 1 | HyperLPR3（pip `hyperlpr3==0.1.3`），端到端 |
 | 基线 2 | FastALPR（YOLOv9-t-384 检测 + CCT 拉丁 OCR，zero-shot） |
@@ -404,16 +404,22 @@ $PY scripts/fig_qualitative.py
 | 路径（相对 `validation/`） | 内容 |
 |---|---|
 | `crpd_double_report.md` | 本报告 |
-| `README.md` | 验证说明：环境、数据准备、复现步骤、脚本清单、指标口径 |
+| `README.md` | 验证说明：环境、数据准备、复现步骤、脚本清单、指标口径、独立核验入口 |
+| `VERIFY.md` | 独立核验指南：证据链、4 级核验步骤（完整性 → 指标复算 → 推理重跑 → 训练重跑）、已知偏差 |
 | `results/summary.json` | 所有方法、所有指标的结构化结果（检测/端到端/识别/延迟） |
 | `results/tables.md` | 本报告所有表格的 Markdown 源（自动生成） |
 | `results/*_table.csv` | 检测 / 端到端 / 识别三张主表 CSV |
 | `results/timing_*.json` | 干净环境延迟测量原始数据 |
+| `results/raw/*.json` | 各方法逐框检测/端到端预测与逐牌识别原始输出（24 个文件，约 12 MB） |
+| `results/dataset_stats.json` | CRPD_double 划分/类型/字符分布聚合统计 |
 | `figures/01–17*.png` | 17 张对比图（数据集、PR、F1-conf、分层、端到端、识别、错误归因、省份、样例、拒识、方法并排） |
-| `scripts/` | 数据准备、推理、评测、出图、计时脚本（21 个） |
+| `logs/` | YOLO 逐轮指标 `yolo26n_crpd_results.csv`、清理后的训练日志、LPRNet 训练日志、`eval_all.log` |
+| `env/` | `system-info.txt`（OS/硬件/Python/依赖/计时口径）、两份 `pip-freeze-*.txt` |
+| `MANIFEST.sha256` | 图表、结果、原始输出、日志、环境、配置、脚本与文档（85 个文件）的 SHA-256 清单 |
+| `scripts/` | 数据准备、推理、评测、核验、出图、计时脚本（22 个，含 `verify_results.py`） |
 | `configs/crpd_finetuned.example.yaml` | cn-alpr 在 CRPD 微调权重上的推理配置模板 |
 
-> 推理阶段产生的逐框/逐牌原始输出（`*_preds.json` / `*_rec.json`，合计约 10 MB）、训练日志、微调权重与 ONNX 模型未随仓库分发；按 `README.md` 重跑即可复现。
+> **可核验性**：`results/raw/` 的原始预测 + `scripts/verify_results.py` 可在本地 CRPD 标注上独立复算全部 310 个指标并与 `summary.json` 比对（`[PASS] 310 项，0 不一致`）；未随仓库分发的内容（CRPD 图像与标注、微调模型权重、ClearLPR 权重）及原因见 `VERIFY.md` 第 5 节。
 
 ## 附录 B：局限与说明
 

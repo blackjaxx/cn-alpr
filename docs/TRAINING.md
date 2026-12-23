@@ -127,11 +127,11 @@ python training/train_recognizer.py \
   --labels data/ccpd/rec/labels.csv \
   --init models/lprnet.pt \
   --out models/lprnet_ft.pt --meta-out models/lprnet_ft_meta.json \
-  --img-height 32 --img-width 128 --epochs 24 --batch-size 128 --lr 0.0005 \
+  --img-height 32 --img-width 128 --epochs 24 --batch-size 128 --lr 0.0008 \
   --device auto --export-onnx models/lprnet_ft.onnx
 ```
 
-> 建议微调学习率比从头训练小一个量级（如 5e-4）；输入尺寸应与数据中车牌框的实际分辨率匹配（CRPD_double 框高中位 37 px，32×128 优于 48×160）。完整示例见 [`validation/README.md`](../validation/README.md)。
+> 建议微调学习率比从头训练小一个量级（如 8e-4）；输入尺寸应与数据中车牌框的实际分辨率匹配（CRPD_double 框高中位 37 px，32×128 优于 48×160）。完整示例见 [`validation/README.md`](../validation/README.md)。
 
 ### 3.2 训练细节
 

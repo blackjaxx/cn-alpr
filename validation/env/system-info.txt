@@ -1,0 +1,34 @@
+# CN-ALPR CRPD_double 验证环境信息
+# 生成时间: 2026-12-23 23:29:50 CST
+
+## 操作系统 / 硬件
+  ProductName:		macOS
+  ProductVersion:		27.3.1
+  BuildVersion:		26C91
+  uname: Darwin 27.3.0 arm64
+  CPU: Apple M4 Max
+  逻辑核心数: 16
+  内存: 48 GB
+
+## Python 环境
+  cn-alpr/.venv:      Python 3.13.12
+  validation/.venv-baseline: Python 3.13.12
+  完整依赖清单见同目录 pip-freeze-cn-alpr.txt / pip-freeze-baseline.txt
+
+## 运行时与关键依赖版本
+  platform: macOS-27.3.1-arm64-arm-64bit-Mach-O
+  numpy: 2.5.5
+  cv2: 5.1.0
+  onnxruntime: 1.32.0
+  torch: 2.16.0
+  ultralytics: 8.4.251
+  onnx: 1.24.0
+  onnxruntime providers (available): ['CoreMLExecutionProvider', 'AzureExecutionProvider', 'CPUExecutionProvider']
+
+## 推理/计时设置
+  - 推理后端: ONNX Runtime CPUExecutionProvider（providers: [cpu]）
+  - 线程: 默认（未显式设置 intra_op/inter_op 线程数），单进程顺序推理
+  - 延迟测量: 干净环境（无并发训练/其他推理），端到端 150 张 test 图、识别 400 个裁剪，统计 mean / p50 / p95
+  - 延迟不含图片解码（图像预先读入内存），不含服务化/网络开销
+  - 组合管线 YOLO26n+ClearLPR 延迟为估算值: 检测均值 + 2.4 × ClearLPR 单牌均值（CRPD_double 平均 2.4 牌/图）
+  - 外部基线 HyperLPR3 / FastALPR 使用各自 pip 包默认预处理与输入分辨率，未针对性调参

@@ -2,13 +2,19 @@
 
 本目录记录 CN-ALPR 在真实道路监控数据集 **CRPD_double** 上的完整算法验证：验证流程、评价指标口径、全部结果表与对比图、与可比基线（HyperLPR3、FastALPR、传统 CV、ClearLPR、演示权重）的横向对比，以及结论与改进方向。
 
-| 文档 | 内容 |
+| 文档 / 目录 | 内容 |
 |---|---|
 | [`crpd_double_report.md`](crpd_double_report.md) | **完整验证报告**（推荐先读）：验证流程、指标口径、实验设置、全部结果表、17 张对比图、错误归因、结论与改进方向 |
+| [`VERIFY.md`](VERIFY.md) | **如何独立核验本结果**：4 级核验步骤（文件完整性 → 指标复算 → 推理重跑 → 训练重跑）、证据链、未分发内容说明、已知偏差 |
 | [`results/tables.md`](results/tables.md) | 全部结果表的 Markdown 源（由脚本自动生成） |
 | [`results/summary.json`](results/summary.json) | 全部方法、全部指标的结构化结果（检测 / 端到端 / 识别 / 延迟） |
+| `results/raw/` | **每个方法的原始输出**：逐框检测/端到端预测（`*_{val,test}_preds.json`）与逐牌识别结果（`*_test_rec.json`），24 个文件约 12 MB；指标复算与出图直接读取 |
+| `results/dataset_stats.json` | CRPD_double 数据划分/类型/字符分布聚合统计 |
 | `figures/` | 17 张对比图（`01`–`17`，报告正文内嵌） |
-| `scripts/` | 数据准备、推理、评测、出图、计时脚本（21 个，见下文清单） |
+| `logs/` | 训练日志（YOLO 逐轮 `yolo26n_crpd_results.csv`、清理后的训练日志、LPRNet 训练日志、`eval_all.log`） |
+| `env/` | 验证环境：`system-info.txt`（OS/硬件/Python/依赖/计时口径）、`pip-freeze-cn-alpr.txt`、`pip-freeze-baseline.txt` |
+| `MANIFEST.sha256` | 图表、结果、原始输出、日志、环境、配置、脚本与文档（共 85 个文件）的 SHA-256 清单 |
+| `scripts/` | 数据准备、推理、评测、核验、出图、计时脚本（22 个，见下文清单） |
 | `configs/crpd_finetuned.example.yaml` | 微调权重上的 cn-alpr 推理配置模板 |
 
 ---
@@ -126,7 +132,7 @@ python scripts/crpd_prepare.py
 # 2) 检测器（YOLO26n，CRPD train）
 python ../training/train_detector.py \
   --data work/crpd_double/det/data.yaml --model yolo26n.pt \
-  --imgsz 640 --epochs 30 --batch 16 --device mps \
+  --imgsz 640 --epochs 30 --batch 32 --device mps --seed 42 \
   --out-pt work/models/yolo26n_crpd.pt --export-onnx work/models/yolo26n_crpd.onnx
 
 # 3) 识别器（LPRNet-CN，从已有 checkpoint 初始化微调）
@@ -134,7 +140,7 @@ python ../training/train_recognizer.py \
   --labels work/crpd_double/rec/labels_clean.csv \
   --init ../models/lprnet.pt \
   --out work/models/lprnet_crpd.pt --meta-out work/models/lprnet_crpd_meta.json \
-  --img-height 32 --img-width 128 --epochs 24 --batch-size 128 --lr 0.0005 \
+  --img-height 32 --img-width 128 --epochs 24 --batch-size 128 --lr 0.0008 \
   --device auto --export-onnx work/models/lprnet_crpd.onnx
 ```
 
@@ -191,6 +197,7 @@ validation/research/clearlpr/
 | `run_oracle_rec.py` | 任意 LPRNet 兼容 ONNX 的 oracle 裁剪识别评测 |
 | `run_clearlpr.py` / `run_hybrid.py` | ClearLPR 识别评测 / YOLO26n + ClearLPR 组合管线 |
 | `metrics.py` | 统一评测库：检测 AP / P-R-F1 / 分层、端到端 CRPD 口径、识别指标 |
+| `verify_results.py` | **独立复算校验**：由 `results/raw` + 本地 CRPD 标注重算全部指标并与 `summary.json` 逐项比对；`--checksums-only` 校验 SHA-256 清单 |
 | `eval_all.py` | 汇总所有方法：val 选阈值 → test 评估 → `results/summary.json` 与 CSV |
 | `apply_timing.py` | 写入干净环境延迟测量结果 |
 | `make_report_tables.py` | 生成 `results/tables.md` |
@@ -199,12 +206,34 @@ validation/research/clearlpr/
 
 ---
 
-## 6. 注意事项与局限
+## 6. 独立核验（如何确认这些结果是真实的）
+
+完整说明见 [`VERIFY.md`](VERIFY.md)，最短路径：
+
+```bash
+cd validation
+# Level 0：文件完整性（不需要数据集，秒级）
+python scripts/verify_results.py --checksums-only      # 85 个文件 SHA-256 全部通过
+
+# Level 1：指标独立复算（需要自己下载的 CRPD_double）
+export CRPD_DOUBLE_DIR=/path/to/CRPD_double
+python scripts/crpd_prepare.py                         # 生成 work/crpd_double/gt.json
+python scripts/verify_results.py                       # 复算 310 个指标并与 summary.json 比对
+#   → [PASS] 共比对 310 个指标，不一致 0 个（容差 1e-6）
+```
+
+- **证据链**：CRPD 原始标注 → `crpd_prepare.py` → 训练（`logs/`）→ 推理原始输出（`results/raw/`）→ `eval_all.py` → `summary.json` / `tables.md` → `fig_*.py` → `figures/`；每一环都有产物落盘且被 `MANIFEST.sha256` 覆盖。
+- **Level 2/3**（可选）：重跑推理（`run_*.py`）与训练（`docs/TRAINING.md`），预期指标一致（浮点/依赖版本差异见 `VERIFY.md` 第 3 节）。
+- **未分发内容**：CRPD 图像与标注、微调后的模型权重、ClearLPR 权重（原因与获取方式见 `VERIFY.md` 第 5 节）。
+
+---
+
+## 7. 注意事项与局限
 
 1. **CRPD 官方划分跨省**（见第 2 节），微调模型的 test 指标是跨省泛化下限；同分布部署表现会更高，但也意味着**部署到训练集未覆盖的省份时识别率会断崖式下跌**，必须用省份均衡数据或省份覆盖更全的识别器。
 2. **双层黄牌 12 张、白牌 2 张**，这两类指标统计噪声大，仅作定性参考。
 3. **演示权重为 zero-shot**，FastALPR 为拉丁 OCR（语种不匹配），其端到端数字反映"开箱即用"水平，不代表架构上限。
-4. **延迟为单线程 CPU 均值**，未做批处理/量化优化；不同硬件上排序可能变化。
+4. **延迟为单线程 CPU 均值**，未做批处理/量化优化；不同硬件上排序可能变化；延迟测量为单次运行统计，未做多轮重复。
 5. **YOLO26n 训练实际完成 18/30 轮**（第 19 轮因瞬态文件读取错误中断；epoch 17 与 18 的 test AP50 分别为 0.9830 / 0.9833，指标已趋平），后续可用实体副本续训剩余轮次。
 6. **未做 CCPD / CBLPRD 同口径评测**；ClearLPR 在 CCPD/CBLPRD 上训练，若换用 CCPD test 比较，其优势会缩小。
-7. 结果数值与 `results/summary.json` 一致；本目录仅保留汇总结果与图表，逐框/逐牌原始输出、训练日志、模型权重未随仓库分发。
+7. **已随仓库提供**：汇总结果、图表、逐框/逐牌原始输出、训练日志、环境清单、SHA-256 清单与核验脚本；**未随仓库提供**：CRPD 图像与标注、微调模型权重、ClearLPR 权重（见 `VERIFY.md` 第 5 节）。
