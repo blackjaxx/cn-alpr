@@ -33,7 +33,14 @@ def main() -> int:
     ap.add_argument("--out", required=True)
     ap.add_argument("--tag", default="")
     ap.add_argument("--limit", type=int, default=None)
+    ap.add_argument("--work-dir", default=None, help="work 目录（默认 work/crpd_double）")
+    ap.add_argument("--src-dir", default=None, help="原始数据目录（默认 CRPD_double）")
     args = ap.parse_args()
+    global WORK, SRC
+    if args.work_dir:
+        WORK = Path(args.work_dir)
+    if args.src_dir:
+        SRC = Path(args.src_dir)
     cfg = DetectorConfig(
         model_path=str(Path(args.onnx).resolve()),
         input_size=args.input_size,

@@ -23,6 +23,6 @@ s["recognition"]["lprnet32"]["timing_ms"] = o["lprnet32"]
 s["recognition"]["lprnet48"]["timing_ms"] = o["lprnet48"]
 s["recognition"]["clearlpr_ccpd"]["timing_ms"] = e["clearlpr_rec"]
 s["recognition"]["clearlpr_cblprd"]["timing_ms"] = e["clearlpr_rec"]
-s["timing_note"] = "clean timing on Apple M4 Max CPU (ONNX Runtime), 150 test images / 400 crops, no concurrent training; hybrid estimated as detector + 2.4 x ClearLPR per-plate"
+s["timing_note"] = "clean timing on Apple M4 Max CPU (ONNX Runtime), 3 rounds x 150 test images / 400 crops, no concurrent training; mean/p50/p95 pooled over rounds, rounds_mean_std_ms = std of per-round means; hybrid estimated as detector + 2.4 x ClearLPR per-plate"
 (RES / "summary.json").write_text(json.dumps(s, ensure_ascii=False, indent=2), encoding="utf-8")
 print("patched timing")

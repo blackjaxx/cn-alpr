@@ -16,13 +16,7 @@ plt.rcParams["axes.unicode_minus"] = False
 
 ROOT = Path(__file__).resolve().parents[1]
 RES = ROOT / "results"
-
-
-def rpath(name: str) -> Path:
-    """优先读取 results/ 下的新结果；否则读取随仓库分发的 results/raw/ 原始输出。"""
-    p = RES / name
-    return p if p.exists() else RES / "raw" / name
-FIGS = ROOT / "figures"
+FIGS = ROOT / "figs"
 
 SHORT = {
     "demo": "cn-alpr 演示\n(zero-shot)",
@@ -353,11 +347,8 @@ def rec_curves(summary: dict) -> None:
 
 def error_breakdown(summary: dict) -> None:
     """对微调管线做失败归因（基于测试集预测文件）。"""
-    pred_path = rpath("finetuned_test_preds.json")
+    pred_path = RES / "finetuned_test_preds.json"
     if not pred_path.exists():
-        return
-    if not (ROOT / "work" / "crpd_double" / "gt.json").exists():
-        print("[skip] error_breakdown 需要 work/crpd_double/gt.json（先运行 scripts/crpd_prepare.py 生成）")
         return
     import sys
     sys.path.insert(0, str(Path(__file__).resolve().parent))

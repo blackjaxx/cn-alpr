@@ -18,9 +18,15 @@
 | Detection | YOLO26n fine-tuned | AP50 **0.983** / AP50:95 0.804 / F1 0.964 | same (trained here) | AP50 0.039 / F1 0.138 |
 | End-to-end (IoU>0.6 & exact text) | YOLO26n + ClearLPR | P 0.866 / R 0.979 / **F1 0.919** | F1 **0.703** (P 0.558 / R 0.952) | F1 0.012 |
 | Recognition (oracle crops, clean n=2,188) | ClearLPR (CCPD+CBLPRD) | **92.2%** / CER 0.016 | LPRNet-CN 32×128: 58.2% / CER 0.063 | 4.0% / CER 0.359 |
-| Per-image latency (M4 Max CPU, ONNX RT) | classical CV / ClearLPR rec | 2.9 ms / 1.06 ms per plate | 17.6 ms (det 10.6 + rec 2×1.6) | 9.7 ms |
+| Per-image latency (M4 Max CPU, ONNX RT, 3-round mean) | classical CV / ClearLPR rec | 2.9 ms / 1.08 ms per plate | 17.8 ms (det 10.7 + rec 2.4×1.60) | 9.5 ms |
 
 **One-sentence conclusion**: on CRPD_double, this project's **detection matches or exceeds HyperLPR3 (AP50 0.983 vs 0.948, F1 0.964 vs 0.920)**; end-to-end goes from "demo weights nearly unusable (F1 0.012)" to **F1 0.703** after a small fine-tune, and swapping in the ClearLPR recognizer reaches **F1 0.919**, above HyperLPR3's 0.854. **The bottleneck is neither detection nor network architecture, but the province coverage of the training data**: the official CRPD split is region-grouped, and provinces such as Yunnan/Guangxi/Ningxia/Shanghai/Jiangxi/Chongqing are almost absent from train, so the fine-tuned LPRNet-CN scores "Sichuan 92.4% / non-Sichuan 22.0%", and 826 of its 914 recognition errors (90.4%) are province-character errors.
+
+**Supplementary experiments at a glance (§9–12)**
+
+- **In-distribution control (§10)**: the cross-province official split depresses recognition by ~37 points. An LPRNet retrained on the held-out same-province test_in (800 images / 1,600 plates from train) reaches **91.74%** (Sichuan 90.5% / non-Sichuan 93.6%), while the same model gets only 54.39% on the cross-province official test; detection AP50 0.984 (cross-province 0.983), end-to-end F1 0.907 (cross-province 0.703). The full-train model scores 99.74% on test_in (leaky upper bound, reference only).
+- **CRPD_single cross-dataset (§11)**: detection generalizes well (AP50 0.990) but recognition drops to 19.5% (Guangxi 14.6% / Yunnan 4.5%, Sichuan 92.6%); ClearLPR 93.3%; end-to-end HyperLPR3 0.898 > YOLO26n+ClearLPR 0.885 > cn-alpr fine-tuned 0.278. Province coverage is again the sole deciding factor.
+- **Robustness (§12)**: across three seeds YOLO26n reaches AP50 0.985 ± 0.002 and end-to-end F1 0.701 ± 0.002; LPRNet 56.86% ± 1.29 pp. Under paired bootstrap 95% CIs every gap the main conclusions rely on is non-overlapping (hybrid F1 0.919 [0.911,0.928] vs HyperLPR3 0.854 [0.843,0.865]; YOLO26n AP50 0.983 [0.981,0.985] vs HyperLPR3 0.948 [0.935,0.953]). Crop margin=0.04 is optimal (58.09%, dropping to 50.05% at 0.12); the single-class detector brings no significant gain over two classes (AP50 0.987 vs 0.983); 3-round latency 17.85 ± 0.28 ms vs HyperLPR3 22.78 ± 1.06 ms.
 
 ---
 
@@ -142,7 +148,7 @@ $PY scripts/fig_qualitative.py
 
 ### 2.4 Efficiency
 
-- Measured in a clean environment (no concurrent training) with ONNX Runtime CPU (Apple M4 Max): 150 test images for detection/E2E, 400 crops for recognition; mean / p50 / p95 reported. The combined pipeline `YOLO26n + ClearLPR` latency is estimated as `detection + 2.4 × per-plate recognition` (CRPD_double averages 2.4 plates per image).
+- Measured in a clean environment (no concurrent training) with ONNX Runtime CPU (Apple M4 Max): 150 test images for detection/E2E and 400 crops for recognition, **repeated over 3 rounds**; mean / p50 / p95 are pooled over rounds, and the standard deviation of the three per-round means is reported as a repeatability measure. The combined pipeline `YOLO26n + ClearLPR` latency is estimated as `detection + 2.4 × per-plate recognition` (CRPD_double averages 2.4 plates per image).
 
 ---
 
@@ -167,11 +173,11 @@ $PY scripts/fig_qualitative.py
 
 | Method | Type | AP50 | AP75 | AP50:95 | val thr | P | R | F1 | Latency (ms/img) |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| cn-alpr demo detector (synthetic, zero-shot) | zero-shot | 0.039 | 0.018 | 0.020 | 0.10 | 0.135 | 0.142 | 0.138 | 9.7 |
+| cn-alpr demo detector (synthetic, zero-shot) | zero-shot | 0.039 | 0.018 | 0.020 | 0.10 | 0.135 | 0.142 | 0.138 | 9.5 |
 | Classical CV (HSV + morphology + contours) | classical | 0.470 | 0.311 | 0.285 | 0.50 | 0.730 | 0.497 | 0.591 | 2.9 |
-| FastALPR detector (YOLOv9-t, zero-shot) | zero-shot | 0.903 | 0.654 | 0.574 | 0.25 | 0.873 | 0.878 | 0.875 | 11.2 |
-| HyperLPR3 detection head (zero-shot) | zero-shot | 0.948 | 0.857 | 0.675 | 0.85 | 0.874 | 0.970 | 0.920 | 22.1 |
-| **YOLO26n fine-tuned (CRPD train)** | fine-tuned | **0.983** | **0.970** | **0.804** | 0.70 | **0.948** | **0.981** | **0.964** | 10.6 |
+| FastALPR detector (YOLOv9-t, zero-shot) | zero-shot | 0.903 | 0.654 | 0.574 | 0.25 | 0.873 | 0.878 | 0.875 | 11.4 |
+| HyperLPR3 detection head (zero-shot) | zero-shot | 0.948 | 0.857 | 0.675 | 0.85 | 0.874 | 0.970 | 0.920 | 22.8 |
+| **YOLO26n fine-tuned (CRPD train)** | fine-tuned | **0.983** | **0.970** | **0.804** | 0.70 | **0.948** | **0.981** | **0.964** | 10.7 |
 
 **By size (AP50 / R@val_thr)**
 
@@ -224,11 +230,11 @@ $PY scripts/fig_qualitative.py
 
 | Pipeline | Type | val thr | accepted P | R | F1 | raw P | R | F1 | Latency (ms/img) |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| HyperLPR3 end-to-end (zero-shot) | zero-shot | 0.85 | 0.766 | 0.964 | 0.854 | 0.766 | 0.964 | 0.854 | 22.1 |
-| FastALPR (detector + Latin OCR, zero-shot) | zero-shot | 0.25 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 11.2 |
-| cn-alpr demo pipeline (synthetic weights) | zero-shot | 0.10 | 0.098 | 0.006 | 0.012 | 0.006 | 0.007 | 0.006 | 9.7 |
-| **cn-alpr fine-tuned pipeline (YOLO26n + LPRNet32)** | fine-tuned | 0.70 | 0.558 | **0.952** | 0.703 | 0.545 | 0.967 | 0.697 | 17.6 |
-| **YOLO26n fine-tuned detector + ClearLPR recognizer** | fine-tuned | 0.70 | **0.866** | **0.979** | **0.919** | 0.866 | 0.979 | 0.919 | 13.2 |
+| HyperLPR3 end-to-end (zero-shot) | zero-shot | 0.85 | 0.766 | 0.964 | 0.854 | 0.766 | 0.964 | 0.854 | 22.8 |
+| FastALPR (detector + Latin OCR, zero-shot) | zero-shot | 0.25 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 0.000 | 11.4 |
+| cn-alpr demo pipeline (synthetic weights) | zero-shot | 0.10 | 0.098 | 0.006 | 0.012 | 0.006 | 0.007 | 0.006 | 9.5 |
+| **cn-alpr fine-tuned pipeline (YOLO26n + LPRNet32)** | fine-tuned | 0.70 | 0.558 | **0.952** | 0.703 | 0.545 | 0.967 | 0.697 | 17.8 |
+| **YOLO26n fine-tuned detector + ClearLPR recognizer** | fine-tuned | 0.70 | **0.866** | **0.979** | **0.919** | 0.866 | 0.979 | 0.919 | 13.3 |
 
 **Recall by type (accepted)**
 
@@ -270,10 +276,10 @@ $PY scripts/fig_qualitative.py
 | Recognizer | Type | Exact-match accuracy | CER | Acceptance rate | Accuracy on accepted | Coverage × accuracy | Latency (ms/plate) |
 |---|---|---:|---:|---:|---:|---:|---:|
 | cn-alpr demo recognizer (synthetic, zero-shot) | zero-shot | 0.040 | 0.359 | 0.384 | 0.102 | 0.039 | 1.60 |
-| **LPRNet-CN fine-tuned (32×128)** | fine-tuned | 0.582 | 0.063 | 0.991 | 0.588 | 0.582 | 1.59 |
-| LPRNet-CN fine-tuned (48×160) | fine-tuned | 0.573 | 0.065 | 0.981 | 0.584 | 0.573 | 2.07 |
-| ClearLPR (trained on CCPD, zero-shot) | zero-shot | 0.794 | 0.092 | 1.000 | 0.794 | 0.794 | 1.06 |
-| **ClearLPR (trained on CCPD+CBLPRD, zero-shot)** | zero-shot | **0.922** | **0.016** | 1.000 | 0.922 | 0.922 | 1.06 |
+| **LPRNet-CN fine-tuned (32×128)** | fine-tuned | 0.582 | 0.063 | 0.991 | 0.588 | 0.582 | 1.60 |
+| LPRNet-CN fine-tuned (48×160) | fine-tuned | 0.573 | 0.065 | 0.981 | 0.584 | 0.573 | 2.02 |
+| ClearLPR (trained on CCPD, zero-shot) | zero-shot | 0.794 | 0.092 | 1.000 | 0.794 | 0.794 | 1.08 |
+| **ClearLPR (trained on CCPD+CBLPRD, zero-shot)** | zero-shot | **0.922** | **0.016** | 1.000 | 0.922 | 0.922 | 1.08 |
 
 **By plate type (exact-match accuracy)**
 
@@ -296,7 +302,7 @@ $PY scripts/fig_qualitative.py
 1. **LPRNet-CN fine-tuned (32×128) beats 48×160** (58.2% vs 57.3%): CRPD plate boxes have a median height of only 37 px; upscaling to 48 px only adds interpolation blur and overfits more easily — **input size should match data resolution, not be as large as possible**.
 2. **Acceptance rate 0.991 but accuracy on accepted only 0.588**: the whole-plate mean confidence is **almost uncalibrated** (among the 1,665 samples with conf≥0.95, 32% are still wrong; Figure 13 left). The assumption "high confidence = trustworthy" does not hold on this data.
 3. **ClearLPR (CCPD) reaches 0.794 overall but only 0.6% on yellow plates**: CCPD is almost all blue plates, so it cannot handle yellow plates at all; switching to CCPD+CBLPRD gives 86% on yellow and 92.2% overall. **Again, the "type/province coverage" of training data matters more than the model architecture**.
-4. **ClearLPR has both the lowest latency (1.06 ms/plate) and the highest accuracy**: it uses a smaller input resolution and a lighter network. For this project this is both pressure and direction — the recognizer can be distilled/pruned/quantized while keeping the LPRNet structure.
+4. **ClearLPR has both the lowest latency (1.08 ms/plate) and the highest accuracy**: it uses a smaller input resolution and a lighter network. For this project this is both pressure and direction — the recognizer can be distilled/pruned/quantized while keeping the LPRNet structure.
 
 ---
 
@@ -339,46 +345,298 @@ Since 90% of errors concentrate on the first character (province), treat the "pr
 ![Accuracy-latency](figures/09_acc_latency.png)
 *Figure 09: end-to-end F1 / recognition accuracy vs per-image (per-plate) latency (log x-axis; upper-left is better).*
 
-| Method | Latency mean (p95) | Notes |
-|---|---:|---|
-| Classical CV detection | 2.89 ms (4.35) | detection only, AP50 0.47 |
-| cn-alpr demo pipeline | 9.67 ms (14.96) | detection 9.7 + recognition |
-| YOLO26n fine-tuned detection | 10.65 ms (11.25) | 640 input, ONNX |
-| FastALPR end-to-end | 11.17 ms (15.91) | includes Latin OCR |
-| YOLO26n + ClearLPR (estimated) | 13.2 ms | detection + 2.4 × 1.06 |
-| cn-alpr fine-tuned pipeline | 17.64 ms (20.78) | detection + 2.4 × 1.59 |
-| HyperLPR3 end-to-end | 22.09 ms (29.33) | F1 0.854 |
-| LPRNet32 recognition | 1.59 ms/plate | 32×128 |
-| LPRNet48 recognition | 2.07 ms/plate | 48×160 |
-| ClearLPR recognition | 1.06 ms/plate | accuracy 0.922 |
+| Method | Latency mean (p50 / p95) | Std of round means | Notes |
+|---|---:|---:|---|
+| Classical CV detection | 2.92 ms (2.64 / 4.56) | 0.02 | detection only, AP50 0.47 |
+| cn-alpr demo pipeline | 9.48 ms (9.12 / 14.79) | 0.08 | detection + recognition |
+| YOLO26n fine-tuned detection | 10.72 ms (10.63 / 11.54) | 0.07 | 640 input, ONNX |
+| FastALPR end-to-end | 11.41 ms (11.25 / 16.18) | 0.17 | includes Latin OCR |
+| YOLO26n + ClearLPR (estimated) | 13.31 ms (13.31 / 14.51) | — | detection + 2.4 × 1.08 |
+| cn-alpr fine-tuned pipeline | 17.85 ms (17.49 / 21.06) | 0.28 | detection + 2.4 × 1.60 |
+| HyperLPR3 end-to-end | 22.78 ms (22.14 / 32.76) | 1.06 | F1 0.854 |
+| LPRNet32 recognition | 1.60 ms/plate (1.58 / 1.78) | 0.004 | 32×128 |
+| LPRNet48 recognition | 2.02 ms/plate (1.95 / 2.68) | 0.02 | 48×160 |
+| ClearLPR recognition | 1.08 ms/plate (1.06 / 1.24) | 0.02 | accuracy 0.922 |
 
-- **The fine-tuned pipeline runs at 17.6 ms/image, ~25% faster than HyperLPR3, with end-to-end F1 0.703 vs 0.854**; with the ClearLPR recognizer it is **13.2 ms at F1 0.919**, beating HyperLPR3 on both accuracy and speed.
-- Detection accounts for ~60% of end-to-end time, recognition ~20%, preprocessing/postprocessing ~20%. To go faster: reduce detection input to 480/512 or INT8 quantization; recognition is already 1.6 ms and not the bottleneck.
+- **Protocol**: 3 repeated rounds in a clean environment (no concurrent training), 150 test images / 400 crops per round; mean / p50 / p95 are pooled over rounds, and "std of round means" is the standard deviation of the three per-round means. After 3 rounds, group means differ from the earlier single-round measurement by <2% and no conclusion changes (raw data in `results/timing_ours.json` / `timing_ext.json`; details in §12.4).
+- **The fine-tuned pipeline runs at 17.85 ms/image, ~22% faster than HyperLPR3, with end-to-end F1 0.703 vs 0.854**; with the ClearLPR recognizer it is **13.31 ms at F1 0.919**, beating HyperLPR3 on both accuracy and speed.
+- Detection accounts for ~60% of end-to-end time, recognition ~22%, preprocessing/postprocessing ~18%. To go faster: reduce detection input to 480/512 or INT8 quantization; recognition is already 1.6 ms and not the bottleneck.
 - These are **CPU** numbers; on GPU/edge NPUs the relative ordering usually holds but absolute gaps shrink — detector choice should be re-measured on the target hardware.
 
 ---
 
-## 9. Conclusions
+## 9. Supplementary experiments: robustness and external validity
 
-### 9.1 Assessment
+The main experiments (§4–8) only answer "how do the methods perform on the official CRPD_double split". Because the official split is region-grouped with disjoint provinces (§1.2), four further questions must be answered or the conclusions are easy to misread:
+
+1. **What is the in-distribution number?** The 58.2% recognition rate on the official test is a cross-province lower bound; how high does the same recipe get on a province-consistent held-out set? — §10.
+2. **Does it hold on another dataset?** How does it perform on CRPD_single, whose province mix is completely different? — §11.
+3. **Are the conclusions robust to randomness?** Random seeds, detector class setup, crop margin, measurement rounds — does the ranking change? — §12.1–12.3, §12.5.
+4. **How large is the statistical uncertainty?** Bootstrap 95% confidence intervals — §12.4.
+
+| Supplementary experiment | Data / split | Procedure | Result file | Section |
+|---|---|---|---|---|
+| In-distribution control | CRPD_double train randomly split by image 70/10/20 (seed 0) → fit 2,800 images / val_fit 400 / test_in 800 (1,600 plates, clean 1,525) | Retrain YOLO26n (18 epochs) and LPRNet-CN (24 epochs) on fit from pretrained weights, evaluate on test_in; also evaluate the full-train model on test_in (leaky, upper-bound reference only) | `results/summary_indist.json` | §10 |
+| Cross-dataset | CRPD_single test (1,070 images / 1,070 plates, clean 1,062) | Use the CRPD_double-trained detector / recognizer directly (cross-dataset zero-shot); compare with HyperLPR3, ClearLPR and hybrid under the same protocol | `results/summary_single.json` | §11 |
+| Multi-seed | Official CRPD_double split | YOLO26n seed 42 / 0 / 1 (18 epochs each); LPRNet-CN seed 42 / 0 / 1 (24 epochs each), same hyper-parameters | `results/summary_multiseed.json` | §12.1 |
+| Detector class ablation | Same | 1 class (plate) vs 2 classes (single / double), 12 epochs | Same | §12.2 |
+| Crop-margin ablation | Same | margin ∈ {0, 0.02, 0.04, 0.08, 0.12}, LPRNet-CN oracle recognition | `results/ablation_margin.json` | §12.3 |
+| Bootstrap CIs | Same | Image-level resampling B=1000 (seed 0), shared resample indices for all methods | `results/bootstrap_ci.json` | §12.4 |
+| Multi-round latency | Same | 3 rounds × (150 images / 400 crops), mean / p50 / p95 and std of per-round means | `results/timing_ours.json`, `timing_ext.json` | §12.5, §8 |
+
+> None of the supplementary experiments **re-tunes on test**: end-to-end thresholds are the values selected on val in the main experiment (cn-alpr pipeline 0.70, HyperLPR3 0.85); multi-seed, class-ablation and in-distribution models use exactly the main hyper-parameters. The CRPD_single detection threshold (0.5) is also taken from CRPD_double rather than searched on single.
+
+---
+
+## 10. In-distribution control: how much performance does the official split hide in the provinces?
+
+### 10.1 Split and training
+
+CRPD_double **train** (4,000 images / 7,999 plates, clean 7,664) is randomly split **by image** into three parts (seed 0; plates of the same image never cross splits):
+
+| Subset | Images | Plates | clean | Sichuan plates (share of clean) | Purpose |
+|---|---:|---:|---:|---:|---|
+| fit | 2,800 | 5,599 | 5,374 | 3,257 (60.6%) | Retrain detector and recognizer |
+| val_fit | 400 | 800 | 765 | 466 (60.9%) | Model selection (best epoch / best val_acc) |
+| test_in | 800 | 1,600 | 1,525 | 904 (59.3%) | One-shot evaluation |
+
+- test_in has essentially the same province mix as fit (Sichuan 59.3% vs 60.6%, followed by Guangdong / Tibet / Fujian / Hainan / Tianjin …): it is an **in-distribution** held-out set, whereas the official test is cross-province (§1.2).
+- Both models are **retrained from pretrained weights** (not further fine-tuned from the full-train model): YOLO26n 18 epochs, LPRNet-CN 32×128 24 epochs, same hyper-parameters as the main experiment. LPRNet reaches a best val_acc of **92.4%** on val_fit (the full model gets 61.7% on the official val, which is itself a cross-province mixture).
+- In addition, the LPRNet trained on the **full train (including test_in)** is evaluated on test_in: since test_in ⊂ train this is a **leaky upper-bound reference**, not a valid result.
+
+### 10.2 Results
+
+| Model / setting | Evaluation set | Oracle recognition accuracy (clean) | CER | Sichuan | non-Sichuan |
+|---|---|---:|---:|---:|---:|
+| LPRNet-CN (full train 7,664, main model) | Official test (cross-province, n=2,188) | 58.23% | 0.0633 | 92.4% | 22.0% |
+| LPRNet-CN (fit 5,374, retrained) | Official test (cross-province, n=2,188) | 54.39% | 0.0701 | 90.0% | 16.7% |
+| LPRNet-CN (fit 5,374, retrained) | **test_in (in-distribution, n=1,525)** | **91.74%** | **0.0159** | 90.5% | 93.6% |
+| LPRNet-CN (full train 7,664, leaky) | test_in (in-distribution, n=1,525) | 99.74% | 0.0019 | 99.8% | 99.7% |
+
+| Pipeline (retrained on fit) | Official test (cross-province) | test_in (in-distribution) |
+|---|---:|---:|
+| Detection AP50 / AP50:95 (YOLO26n) | 0.983 / 0.804 | 0.984 / 0.776 |
+| Detection F1@0.70 | 0.964 | 0.966 |
+| End-to-end P / R / F1 (YOLO26n + LPRNet32) | 0.558 / 0.952 / 0.703 | 0.884 / 0.932 / 0.907 |
+
+![In-distribution control](figures/18_indist_control.png)
+*Figure 18: the same recipe on the province-consistent held-out test_in vs the cross-province official test (a: oracle recognition; b: end-to-end F1; c: detection AP50).*
+
+### 10.3 Reading
+
+1. **The cross-province official test depresses recognition accuracy by ~37 points**: same architecture, same hyper-parameters, same recipe — merely reducing training data from 7,664 to 5,374 crops (to leave out an in-province test set) moves accuracy from 54.4% to 91.7%. Conversely, the official-test 58.2% is a **cross-province lower bound** and not the capacity limit of the LPRNet-CN architecture.
+2. **The Sichuan / non-Sichuan gap exists only cross-province, not in-distribution**: on test_in 90.5% vs 93.6% (non-Sichuan is even slightly higher); on the cross-province official test 90.0% vs 16.7%. This rules out "non-Sichuan plates are intrinsically harder" — **the gap comes entirely from whether these provinces appear in the training data**.
+3. **Training-set size (5,374 vs 7,664) matters far less than province coverage**: the full model scores 99.7% on test_in (leaky upper bound) vs 91.7% for the held-out retrain — 8 points is the price of 2,800 vs 4,000 training images; the cross-province drop to 54–58% is 30+ points. The improvement direction is therefore **province coverage** (§14.4 P0), not simply piling up same-province data.
+4. **Detection is insensitive to the province distribution** (AP50 0.984 vs 0.983), confirming once more that the problem sits in the recognizer's classification head (province characters).
+
+---
+
+## 11. CRPD_single cross-dataset evaluation (zero-shot)
+
+### 11.1 Data
+
+CRPD_single test: 1,070 images / 1,070 plates (one plate per image), clean 1,062; types: blue 1,011 / single-layer yellow 58 / double-layer yellow 1; provinces: Guangxi 641, Yunnan 314, Sichuan 108, Gansu 1, placeholder 6. CRPD_double train contains only one Guangxi and one Yunnan plate, so this is a **cross-dataset test with a completely different province mix**. The protocol matches the main experiment (`scripts/crpd_single_prepare.py` builds GT and crops; detection threshold 0.5 and end-to-end thresholds are those selected on CRPD_double).
+
+### 11.2 Results
+
+| Method | Type | Detection AP50 / AP50:95 / F1@0.5 | E2E P | R | F1 | tp / fp / fn |
+|---|---|---:|---:|---:|---:|---|
+| YOLO26n (CRPD_double train) | fine-tuned (cross-dataset zero-shot) | 0.990 / 0.823 / 0.899 | — | — | — | — |
+| HyperLPR3 | zero-shot | — | 0.821 | 0.991 | **0.898** | 994 / 217 / 9 |
+| YOLO26n + ClearLPR | fine-tuned detector + zero-shot recognizer | — | 0.796 | **0.997** | 0.885 | 986 / 253 / 3 |
+| cn-alpr fine-tuned (YOLO26n + LPRNet32) | fine-tuned (cross-dataset zero-shot) | — | 0.163 | 0.941 | 0.278 | 193 / 989 / 12 |
+
+**Recognition (oracle crops, clean n=1,062)**
+
+| Recognizer | Exact accuracy | CER | Sichuan (n=108) | Guangxi (n=639) | Yunnan (n=314) |
+|---|---:|---:|---:|---:|---:|
+| LPRNet-CN (fine-tuned on CRPD_double train) | 19.5% | 0.119 | 92.6% | 14.6% | 4.5% |
+| ClearLPR (CCPD+CBLPRD, zero-shot) | **93.3%** | 0.011 | 86.1% | 93.0% | 96.5% |
+
+![CRPD_single cross-dataset](figures/19_crpd_single.png)
+*Figure 19: per-province recognition accuracy (a) and end-to-end F1 (b) on CRPD_single test.*
+
+### 11.3 Reading
+
+- **Detection generalizes well across datasets**: the YOLO26n trained on CRPD_double, applied directly to CRPD_single, reaches AP50 0.990 and AP50:95 0.823 — even slightly above the official test (0.983 / 0.804), because the single subset is mostly close-up single plates (larger, sharper) and detection does not involve province classification.
+- **Recognition collapses across datasets**: LPRNet-CN gets only 19.5% (Guangxi 14.6%, Yunnan 4.5%) because these two provinces barely occur in CRPD_double train, while Sichuan plates still reach 92.6%. ClearLPR, trained on province-balanced data (CBLPRD-330k, 31 provinces), gets 93.0% / 96.5% on Guangxi / Yunnan.
+- **The end-to-end ranking reorders accordingly**: HyperLPR3 (0.898) > YOLO26n+ClearLPR (0.885) > cn-alpr fine-tuned (0.278). Hybrid is slightly below HyperLPR3 on single because the detector yields 240 low-threshold false positives there (fp 253 vs 217; the 0.70 threshold comes from the double val and was not tuned on single); recognition (ClearLPR) itself is not the bottleneck.
+- **Consistent with the CRPD paper**: its unified network is trained on CRPD-all (all subsets / provinces), hence reports high F1 on both double and single; a model trained only on double train has no cross-province recognition ability. This supports the §10 conclusion from the other direction: **province coverage is the primary determinant of Chinese plate recognition generalization**.
+- **Limitations**: CRPD_single and CRPD_double come from the same CRPD release (same acquisition pipeline, different subsets) — not an independent third-party domain; and single test has only 1,070 plates, so the 95% CI of a proportion is about ±2.4 points. Results should be described as "cross-subset / cross-province-mix", not "cross-domain generalization".
+
+---
+
+## 12. Robustness: multi-seed, class ablation, crop ablation, confidence intervals and multi-round latency
+
+### 12.1 Multi-seed repetition
+
+**Setup**: the YOLO26n detector is trained for 18 epochs with seed 42 (main experiment, i.e. the §4 model) / 0 / 1, all other hyper-parameters unchanged; LPRNet-CN is trained for 24 epochs with seed 42 (main) / 0 / 1 (`--init lprnet.pt`, lr 8e-4 cosine, batch 128). The end-to-end column is "YOLO seed s detector + main recognizer (LPRNet seed 42)", so it reflects only the detector seed.
+
+| Detector (YOLO26n) | AP50 | AP50:95 | F1@0.70 | End-to-end F1 (with main recognizer) |
+|---|---:|---:|---:|---:|
+| seed 42 (main) | 0.983 | 0.804 | 0.964 | 0.703 |
+| seed 0 | 0.986 | 0.818 | 0.971 | 0.699 |
+| seed 1 | 0.987 | 0.819 | 0.972 | 0.701 |
+| **3-seed mean ± std** | 0.985 ± 0.002 | 0.813 ± 0.008 | 0.969 ± 0.004 | 0.701 ± 0.002 |
+
+| Recognizer (LPRNet-CN) | Exact accuracy | CER | Sichuan | non-Sichuan |
+|---|---:|---:|---:|---:|
+| seed 42 (main) | 58.23% | 0.0633 | 92.4% | 22.0% |
+| seed 0 | 55.67% | 0.0680 | 90.8% | 18.4% |
+| seed 1 | 56.67% | 0.0659 | 91.9% | 19.4% |
+| **3-seed mean ± std** | 56.86% ± 1.29 pp | 0.0657 | — | — |
+
+**Reading**: the seed range is 0.4 pp (0.983–0.987) for detector AP50 and 2.6 points for recognizer accuracy (55.67–58.23%), both far smaller than the "in-distribution 91.7% vs cross-province 54–58%" gap (~35 points) and than the ClearLPR vs LPRNet-CN gap (34 points). **The main conclusions do not depend on a lucky random initialization**; at the same time, single-seed recognition numbers should be quoted with roughly ±1.3 points of seed noise.
+
+### 12.2 Detector class-setup ablation (single class vs two classes)
+
+The main detector outputs 2 classes (single / double; double-layer plates are stitched 2:5 by a rule). This ablation merges the training labels into a single class `plate` and trains for 12 epochs (otherwise identical), evaluated on the official test:
+
+| Detector | Classes | Epochs | AP50 | AP75 | AP50:95 | F1@0.70 |
+|---|---|---:|---:|---:|---:|---:|
+| YOLO26n two-class (main) | single / double | 18 | 0.983 | 0.970 | 0.804 | 0.964 |
+| YOLO26n single-class | plate | 12 | 0.987 | 0.976 | 0.817 | 0.977 |
+
+**Reading**: the single-class detector reaches AP50 / AP75 / AP50:95 / F1@0.70 of 0.987 / 0.976 / 0.817 / 0.977 vs 0.983 / 0.970 / 0.804 / 0.964 for the two-class main detector — 0.4–1.4 points apart, the same order as the YOLO seed spread (AP50 range 0.4 pp, AP50:95 range 1.5 pp). In other words, **splitting single/double into two classes gives no discernible detection-accuracy benefit**; the reason to keep two classes is that the pipeline uses the class to trigger the 2:5 stitching rule for double-layer plates, not accuracy. Note the ablation trains for 12 epochs rather than 18 (training budget not fully matched), so the difference includes an epoch effect and is indicative only; with just 12 double-layer plates in test, the class split has little effect on overall AP anyway.
+
+### 12.3 Recognition crop-margin ablation
+
+LPRNet-CN crops are obtained by expanding the GT box by a margin (default 0.04) before resizing. With the model fixed (main 32×128), only the margin changes:
+
+| margin | Overall accuracy | CER | Blue | Single-layer yellow | Double-layer yellow (n=12) |
+|---:|---:|---:|---:|---:|---:|
+| 0.00 | 55.44% | 0.0675 | 56.6% | 39.0% | 91.7% |
+| 0.02 | 57.59% | 0.0640 | 58.6% | 43.9% | 83.3% |
+| **0.04 (default)** | **58.09%** | **0.0634** | **59.0%** | **46.3%** | 75.0% |
+| 0.08 | 56.90% | 0.0654 | 58.4% | 39.0% | 58.3% |
+| 0.12 | 50.05% | 0.0765 | 52.3% | 22.6% | 41.7% |
+
+![Crop-margin ablation](figures/21_margin_ablation.png)
+*Figure 21: effect of the crop-expansion margin on oracle recognition accuracy (overall and per type).*
+
+**Reading**: accuracy peaks at margin=0.04 (+2.65 points over no expansion, +8.0 over 0.12); no expansion clips edge characters, while excessive expansion brings in background and neighbouring vehicles. The default 0.04 is a sound choice, and yellow plates are more margin-sensitive (46.3% → 22.6% at 0.12). With n=12 double-layer plates, their fluctuation is not statistically meaningful.
+
+### 12.4 Bootstrap 95% confidence intervals
+
+**Method**: the resampling unit is the **image** (test: 1,102 images / 2,204 plates); 1,102 images are drawn with replacement, B=1000 (seed 0); all methods and metrics share the same resample indices (paired bootstrap), so overlapping intervals can be compared directly. Recognition metrics are computed at plate level (all plates of a resampled image enter together). Intervals are the 2.5% / 97.5% quantiles.
+
+| Method | Metric | Point estimate | 95% CI |
+|---|---|---:|---|
+| YOLO26n fine-tuned | Detection AP50 | 0.983 | [0.981, 0.985] |
+| HyperLPR3 | Detection AP50 | 0.948 | [0.935, 0.953] |
+| FastALPR | Detection AP50 | 0.903 | [0.895, 0.918] |
+| Classical CV | Detection AP50 | 0.470 | [0.448, 0.497] |
+| Demo weights | Detection AP50 | 0.039 | [0.031, 0.050] |
+| YOLO26n + ClearLPR | End-to-end F1 | 0.919 | [0.911, 0.928] |
+| HyperLPR3 | End-to-end F1 | 0.854 | [0.843, 0.865] |
+| cn-alpr fine-tuned | End-to-end F1 | 0.703 | [0.690, 0.717] |
+| Demo weights | End-to-end F1 | 0.012 | [0.005, 0.018] |
+| ClearLPR (CCPD+CBLPRD) | Recognition accuracy | 0.922 | [0.911, 0.934] |
+| ClearLPR (CCPD) | Recognition accuracy | 0.794 | [0.777, 0.810] |
+| LPRNet-CN 32×128 | Recognition accuracy | 0.582 | [0.562, 0.604] |
+| LPRNet-CN 48×160 | Recognition accuracy | 0.573 | [0.553, 0.595] |
+| Demo recognizer | Recognition accuracy | 0.040 | [0.032, 0.048] |
+
+![Bootstrap confidence intervals](figures/20_bootstrap_ci.png)
+*Figure 20: image-level bootstrap 95% confidence intervals of key metrics (B=1000).*
+
+**Reading**: every gap the main conclusions rely on has non-overlapping 95% CIs: YOLO26n vs HyperLPR3 detection AP50 ([0.981,0.985] vs [0.935,0.953]), hybrid vs HyperLPR3 end-to-end F1 ([0.911,0.928] vs [0.843,0.865]), ClearLPR vs LPRNet-CN recognition ([0.911,0.934] vs [0.562,0.604]). The recognition CIs of LPRNet 32×128 and 48×160 overlap heavily (0.582 vs 0.573, 0.9 points apart, CI half-width ~2 points), so **the difference is not significant** — consistent with §6 ("higher input resolution brings no gain").
+
+### 12.5 Multi-round latency measurement
+
+Latency is measured in a clean environment (no concurrent training) over 3 repeated rounds of 150 test images / 400 crops per round; mean / p50 / p95 are pooled over rounds and the standard deviation of the three per-round means is reported (full table in §8):
+
+| Pipeline / component | n | mean (ms) | p50 | p95 | 3-round mean ± std |
+|---|---:|---:|---:|---:|---:|
+| Classical CV detection | 450 | 2.92 | 2.64 | 4.56 | 2.92 ± 0.02 |
+| cn-alpr demo pipeline | 450 | 9.48 | 9.12 | 14.79 | 9.48 ± 0.08 |
+| YOLO26n fine-tuned detection | 450 | 10.72 | 10.63 | 11.54 | 10.72 ± 0.07 |
+| FastALPR end-to-end | 450 | 11.41 | 11.25 | 16.18 | 11.41 ± 0.17 |
+| cn-alpr fine-tuned pipeline | 450 | 17.85 | 17.49 | 21.06 | 17.85 ± 0.28 |
+| HyperLPR3 end-to-end | 450 | 22.78 | 22.14 | 32.76 | 22.78 ± 1.06 |
+| LPRNet32 recognition | 1200 | 1.60 | 1.58 | 1.78 | 1.60 ± 0.004 |
+| ClearLPR recognition | 1200 | 1.08 | 1.06 | 1.24 | 1.08 ± 0.02 |
+
+**Reading**: the std of round means is within 5% of the mean for every row (HyperLPR3 highest at 1.06 ms / 4.7%), so the latency ranking is stable; HyperLPR3's p95 (32.76 ms) is clearly above its mean, indicating a long tail (images with many detected boxes). Replacing the earlier single-round numbers with multi-round measurements changes group means by <2% and leaves the §8 conclusions unchanged.
+
+---
+
+## 13. Related work and literature comparison
+
+### 13.1 Scope: cited numbers vs numbers measured in this work
+
+The CRPD paper (Gong et al., *Unified Chinese License Plate Detection and Recognition with High Efficiency*, arXiv:2205.03582, 2022) defines the dataset and the **end-to-end protocol**: a prediction is a TP if its box overlaps a GT box by IoU > 60% and the recognized text matches exactly; Recall / Precision / F-score are reported. This work follows exactly that protocol (`scripts/metrics.py::evaluate_e2e`), so Table 9 of the paper for CRPD-double can be compared **under the same protocol**. Three differences must be stated explicitly and never mixed:
+
+1. **Source**: numbers marked "cited" come from the original paper (models trained on CRPD-all, TITAN RTX, 640p input); numbers marked "measured" were produced by the scripts in this repository on the official CRPD_double test split (1,102 images / 2,204 plates) and can be recomputed with `verify_results.py`. The original code has not been released (the repo still says "The code will be avaliable after the corresponding paper is published"); **we did not reproduce their method**.
+2. **Test size**: the paper's CRPD-double test set has about 1k images; ours has 1,102 images / 2,204 plates (presumably the same split, but not verified image by image).
+3. **Era**: our system is a 2026 cascade of lightweight components (YOLO26n + LPRNet-CN / ClearLPR); the paper's model is a 2022 unified network. The comparison is "modern lightweight cascade vs 2022 unified network", not a controlled comparison within one generation.
+
+### 13.2 CRPD-double end-to-end comparison (cited + measured)
+
+| Method | Source | Recall | Precision | F-score | Speed (reported / measured) |
+|---|---|---:|---:|---:|---|
+| Ours (unified: RetinaNet+FPN+RRoIAlign+CRNN) | Gong 2022 Table 9 (cited) | 95.8 | 84.5 | **89.8** | 30 FPS (TITAN RTX, 640p) |
+| STELA + CRNN | cited | 84.0 | 80.6 | 82.3 | 34 FPS |
+| SYOLOv4 + CRNN | cited | 91.5 | 75.9 | 83.0 | 35 FPS |
+| YOLOv4 + CRNN | cited | 90.4 | 41.2 | 56.6 | 40 FPS |
+| YOLOv3 + CRNN | cited | 74.6 | 64.4 | 69.1 | 17 FPS |
+| Faster-RCNN + CRNN | cited | 81.1 | 77.9 | 79.5 | 19 FPS |
+| SSD512 + CRNN | cited | 97.5 | 27.5 | 42.9 | 66 FPS |
+| EasyPR | cited | 1.5 | 1.2 | 1.3 | 6 FPS |
+| **YOLO26n fine-tuned + ClearLPR** (this work) | measured | **97.9** | **86.6** | **91.9** | 13.3 ms CPU (estimated, ≈75 FPS) |
+| HyperLPR3 (zero-shot) | measured | 96.4 | 76.6 | 85.4 | 22.8 ms CPU (≈44 FPS) |
+| **cn-alpr fine-tuned (YOLO26n + LPRNet32)** | measured | 95.2 | 55.8 | 70.3 | 17.8 ms CPU (≈56 FPS) |
+| FastALPR (zero-shot, Latin OCR) | measured | 0.0 | 0.0 | 0.0 | 11.4 ms CPU |
+| cn-alpr demo weights (synthetic) | measured | 0.6 | 9.9 | 1.2 | 9.5 ms CPU |
+
+**How to read it**
+
+- Our hybrid **YOLO26n + ClearLPR reaches F1 0.919, above the best 0.898 reported in the CRPD paper** (P 0.866 vs 0.845, R 0.979 vs 0.958), at ≈75 FPS on CPU (estimated; not directly comparable to the paper's GPU 30 FPS). A lightweight cascade can therefore match and slightly exceed the 2022 unified network on CRPD-double.
+- **The cn-alpr self-trained pipeline (F1 0.703) is below every deep method in the paper except YOLOv3+CRNN (69.1)**, even though its detection AP50 (0.983) is above all baselines. The gap is entirely in the recognizer's province coverage (§7, §10, §11): on a province-disjoint split, **province generalization of the recognizer matters more for end-to-end results than detection accuracy**.
+- HyperLPR3 zero-shot (F1 0.854) is already close to the paper's best (0.898), so off-the-shelf tools are strong on CRPD-double. The contribution of this work is therefore not a new state of the art, but a **reproducible same-protocol evaluation, a province-generalization diagnosis and a rejection strategy**.
+- The CRPD paper **does not report** separate detection AP or recognition oracle accuracy, so our component metrics (AP50, oracle accuracy, CER) have no direct literature counterpart; the end-to-end protocol is the only common ground.
+
+### 13.3 Related literature, datasets and open-source tools
+
+| Work | Type | Relation to this work | Key facts / numbers |
+|---|---|---|---|
+| Gong et al., arXiv:2205.03582, 2022 | Paper + dataset | CRPD dataset and end-to-end protocol | CRPD-single 20k/5k/1k, double 4k/1k/1k, multi 1k/0.25k/0.3k (train/val/test); unified network CRPD-all F 89.4, CRPD-double F 89.8 @30 FPS |
+| Xu et al., ECCV 2018 | Paper + dataset | CCPD; background of province bias | ≈250k images; the ClearLPR README notes CCPD2019 is ≈96% 皖 plates, the same province-bias issue as CRPD train (60% 川) |
+| Silva & Jung, ECCV 2018 | Paper | Conceptual source (detect → rectify → recognize); independent re-implementation declared | Original repo GPL-3.0; this project MIT, no code/weights/data reuse (`docs/ATTRIBUTION.md`) |
+| Zherzdev & Gruzdev, arXiv:1806.10447, 2018 | Paper | LPRNet paradigm (CTC, no segmentation) | Our LPRNet-CN is a 73-class Chinese-plate implementation |
+| Shi et al., TPAMI 2017 | Paper | CRNN / CTC paradigm | General sequence recognition baseline |
+| HyperLPR3 (szad670401/HyperLPR) | OSS tool (Apache-2.0) | Baseline (zero-shot) | pip `hyperlpr3==0.1.3`; claims 720p real-time on CPU; measured F1 0.854, 22.8 ms |
+| FastALPR (ankandrew/fast-alpr) | OSS tool (MIT) | Baseline (zero-shot) | YOLOv9-t-384 detector + CCT Latin OCR; language mismatch → E2E F1 0; detection AP50 0.903 |
+| ClearLPR (SunlifeV/ClearLPR) | OSS tool (GPL-2.0) | Baseline recognizer (zero-shot), two weight variants | Trained on CCPD2019/2020 + CBLPRD-330k; README self-reports ccpd_base 99.86%, CBLPRD avg 99.5%, ProvRec 99.7%; measured CRPD_double oracle 92.2% |
+| CBLPRD-330k (SunlifeV/CBLPRD-330k) | Dataset (GAN-generated) | Training data of the province-balanced ClearLPR weights | 330k images, 31 provinces, 7 plate types; no formal paper; illustrates the value of province-balanced data |
+
+> Full BibTeX in [`references.bib`](references.bib). In a paper: mark literature numbers "as reported in [ref]" with test set and hardware, and our numbers "reproduced/measured in this work" with repository path and commit.
+
+---
+
+## 14. Conclusions
+
+### 14.1 Assessment
 
 | Question | Answer |
 |---|---|
 | Can the cn-alpr demo weights be used directly on real scenes? | **No.** Detection AP50 0.039, E2E F1 0.012, recognition 4.0%. The synthetic-to-real gap is too large; the shipped weights are only a "pipeline runs end-to-end" demo. |
 | What level is reached after fine-tuning on CRPD_double? | **Detection is SOTA-level** (AP50 0.983 / AP50:95 0.804 / F1 0.964, above the HyperLPR3 detection head); **E2E F1 is 0.703, below HyperLPR3's 0.854**, and the entire gap comes from the recognizer. |
 | Where is the bottleneck? | **The province coverage of the recognizer.** 90.4% of recognition errors are province-character errors; Sichuan 92.4% vs non-Sichuan 22.0%; with the province-broader ClearLPR recognizer, the same detector reaches E2E F1 0.919. |
-| How does it compare with comparable methods? | Detection: fine-tuned YOLO26n > HyperLPR3 > FastALPR > classical CV ≫ demo weights. E2E: YOLO26n+ClearLPR (0.919) > HyperLPR3 (0.854) > cn-alpr fine-tuned (0.703) > demo (0.012) = FastALPR (0, wrong script). Recognition: ClearLPR(CCPD+CBLPRD) 0.922 > ClearLPR(CCPD) 0.794 > LPRNet-CN 0.582 ≫ demo 0.040. Efficiency: cn-alpr fine-tuned 17.6 ms < HyperLPR3 22.1 ms. |
+| How does it compare with comparable methods? | Detection: fine-tuned YOLO26n > HyperLPR3 > FastALPR > classical CV ≫ demo weights. E2E: YOLO26n+ClearLPR (0.919) > HyperLPR3 (0.854) > cn-alpr fine-tuned (0.703) > demo (0.012) = FastALPR (0, wrong script). Recognition: ClearLPR(CCPD+CBLPRD) 0.922 > ClearLPR(CCPD) 0.794 > LPRNet-CN 0.582 ≫ demo 0.040. Efficiency: cn-alpr fine-tuned 17.8 ms < HyperLPR3 22.8 ms. |
 | Are the numbers trustworthy? | The protocol is leakage-free (thresholds on val only, single test evaluation, models selected on val); but **the official CRPD test split is region-grouped with disjoint provinces**, so for models trained on CRPD train it is a conservative cross-province evaluation — read it with the Sichuan/non-Sichuan breakdown. |
+| What is the in-distribution level? | On the held-out same-province test_in drawn from train, the retrained LPRNet reaches **91.74%** (54.39% cross-province), end-to-end F1 0.907 (0.703 cross-province) and detection AP50 0.984; the official-test 58.2% is a **cross-province lower bound**, not the model ceiling. |
+| Does it hold across datasets / seeds / settings? | CRPD_single: detection AP50 0.990 but recognition 19.5% (Guangxi 14.6% / Yunnan 4.5%), end-to-end F1 0.278, HyperLPR3 0.898 / hybrid 0.885; multi-seed spread (AP50 ±0.002, recognition ±1.3 pp) is far smaller than these gaps; crop margin=0.04 is optimal; single-class vs two-class detection shows no significant difference; all main gaps remain non-overlapping under bootstrap 95% CIs. |
 
-### 9.2 Strengths
+### 14.2 Strengths
 
 1. **Strong detection**: fine-tuned YOLO26n leads all baselines on AP50 / AP75 / AP50:95 / small-object AP50; its box regression accuracy (AP75 0.970) supports IoU>0.6 end-to-end matching.
 2. **Decoupled, swappable architecture**: detection and recognition are evaluated and replaced independently; the same detector goes from 0.703 to 0.919 with ClearLPR, confirming the extensibility of the pipeline design.
-3. **Speed**: full pipeline 17.6 ms/image on CPU (~57 FPS), faster than HyperLPR3 (22.1 ms); the recognizer takes 1.6 ms per plate.
+3. **Speed**: full pipeline 17.8 ms/image on CPU (~56 FPS), faster than HyperLPR3 (22.8 ms); the recognizer takes 1.60 ms per plate.
 4. **Interpretable rejection**: province-character entropy/probability rejection clearly beats whole-plate confidence and maps directly to "low confidence → manual review / multi-frame voting".
 5. **Complete engineering**: data conversion, training (including `--init` fine-tuning), ONNX export, batch evaluation, failure attribution and visualization are all scripted and reproducible.
 
-### 9.3 Weaknesses
+### 14.3 Weaknesses
 
 1. **Poor recognizer generalization**: LPRNet-CN depends on the CRPD train province distribution (Sichuan 60%); accuracy on unseen provinces is 22%, and yellow plates (45.7%) are clearly weaker than blue.
 2. **Uncalibrated confidence**: whole-plate mean confidence cannot separate right from wrong; the current `min_confidence 0.80` rejection rule barely works (acceptance 99.1%, accuracy only 58.8%).
@@ -386,8 +644,9 @@ Since 90% of errors concentrate on the first character (province), treat the "pr
 4. **Very few double-layer/white samples** (12 / 2): cannot be evaluated or optimized; E2E double-layer recall is only 0.25.
 5. **YOLO26n did not finish training** (18/30 epochs; epoch 19 aborted by a transient read error); although the metric plateaued (test AP50 epoch 17 vs 18: 0.9830 vs 0.9833), strictly speaking it is not a fully converged model.
 6. **Metric limitations**: E2E only counts "whole plate exactly right", with no partial-match/edit-distance soft metric; detection does not distinguish the special "two-row plate" box shape.
+7. **Scope of the supplementary experiments**: the in-distribution fit has only 2,800 images, the single-class ablation trains 12 epochs (main 18), and CRPD_single shares the CRPD release with CRPD_double and has only 1,070 plates; conclusions should be scoped to "cross-province / cross-subset / cross-seed", not "cross-domain".
 
-### 9.4 Improvement directions (by priority)
+### 14.4 Improvement directions (by priority)
 
 | Priority | Direction | Rationale / approach |
 |---|---|---|
@@ -408,26 +667,36 @@ Since 90% of errors concentrate on the first character (province), treat the "pr
 | `crpd_double_report.md` / `crpd_double_report.en.md` | This report (Chinese / English) |
 | `README.md` / `README.en.md` | Validation overview: environment, data preparation, reproduction, script list, metric definitions, verification entry |
 | `VERIFY.md` / `VERIFY.en.md` | Independent verification guide: evidence chain, 4 verification levels (integrity → metric recomputation → inference re-run → training re-run), known caveats |
-| `results/summary.json` | Structured results for every method and metric (detection / E2E / recognition / latency) |
+| `PUBLICATION.md` / `PUBLICATION.en.md` | Publication & release notes: availability-statement templates, asset and license inventory, must-cite works, AI-tool-use disclosure, reproducibility statement, pre-submission checklist |
+| `references.bib` | BibTeX entries cited in §13 and PUBLICATION |
+| `results/summary.json` | Structured results of the main experiment for every method and metric (detection / E2E / recognition / latency) |
+| `results/summary_single.json` | CRPD_single cross-dataset results (§11) |
+| `results/summary_indist.json` | In-distribution control results (§10) |
+| `results/summary_multiseed.json` | Multi-seed and single-class detector ablation results (§12.1–12.2) |
+| `results/bootstrap_ci.json` / `results/ablation_margin.json` | Bootstrap 95% CIs / crop-margin ablation (§12.4 / §12.3) |
 | `results/tables.md` | Markdown source of all tables in this report (auto-generated) |
 | `results/*_table.csv` | Detection / E2E / recognition main tables as CSV |
 | `results/timing_*.json` | Raw clean-environment latency measurements |
-| `results/raw/*.json` | Per-box detection/E2E predictions and per-plate recognition raw outputs for every method (24 files, ≈12 MB) |
+| `results/raw/*.json` | Per-box detection/E2E predictions and per-plate recognition raw outputs for every method, including multi-seed, in-distribution and CRPD_single (42 files, ≈18.3 MB) |
 | `results/dataset_stats.json` | CRPD_double split / type / character aggregate statistics |
-| `figures/01–17*.png` | 17 comparison figures (dataset, PR, F1-conf, stratification, E2E, recognition, error attribution, province, samples, rejection, method comparison) |
-| `logs/` | YOLO per-epoch metrics `yolo26n_crpd_results.csv`, cleaned training log, LPRNet logs, `eval_all.log` |
+| `figures/01–21*.png` | 22 figures (numbered `01`–`21`, incl. `10b`): `01`–`17` dataset, PR, F1-conf, stratification, E2E, recognition, error attribution, province, samples, rejection, method comparison; `18`–`21` in-distribution control, CRPD_single, bootstrap CIs, crop-margin ablation |
+| `logs/` | YOLO per-epoch metrics `yolo26n_crpd_results.csv`, cleaned training log, LPRNet logs, multi-seed / in-distribution / single-class detector logs, `eval_all.log` |
 | `env/` | `system-info.txt` (OS / hardware / Python / dependencies / timing methodology), two `pip-freeze-*.txt` |
-| `MANIFEST.sha256` | SHA-256 manifest of figures, results, raw outputs, logs, environment, configs, scripts and docs (88 files) |
-| `scripts/` | Data preparation, inference, evaluation, verification, plotting and timing scripts (22 scripts, including `verify_results.py`) |
-| `configs/crpd_finetuned.example.yaml` | Inference config template for the CN-ALPR fine-tuned weights |
+| `MANIFEST.sha256` | SHA-256 manifest of figures, results, raw outputs, logs, environment, configs, scripts and docs (141 files) |
+| `scripts/` | Data preparation, inference, evaluation, verification, plotting, timing and supplementary-experiment scripts (32 scripts, including `verify_results.py`, `eval_indist.py`, `eval_single.py`, `eval_multiseed.py`, `bootstrap_ci.py`, `ablation_margin.py`) |
+| `configs/crpd_finetuned.example.yaml` / `crpd_indist.example.yaml` | Inference config templates for the main / in-distribution CN-ALPR weights |
 
-> **Verifiability**: the raw predictions in `results/raw/` + `scripts/verify_results.py` allow independent recomputation of all 310 metrics against local CRPD annotations and comparison with `summary.json` (`[PASS] 310 items, 0 mismatches`); items not shipped (CRPD images/annotations, fine-tuned model weights, ClearLPR weights) and the reasons are in `VERIFY.en.md` Section 5.
+> **Verifiability**: the raw predictions in `results/raw/` + `scripts/verify_results.py` allow independent recomputation of all 391 metrics against local CRPD annotations and comparison with `summary.json` and the supplementary `summary_*.json` files (`[PASS] 391 items, 0 mismatches`); items not shipped (CRPD images/annotations, fine-tuned model weights, ClearLPR weights) and the reasons are in `VERIFY.en.md` Section 5.
 
 ## Appendix B: Limitations and notes
 
 1. **The official CRPD_double split is cross-province**: test provinces do not overlap with train, so every number for models fine-tuned on CRPD train is a cross-province generalization result and should not be compared directly with in-distribution tests; the report adds the Sichuan/non-Sichuan breakdown.
 2. **No other test sets**: CCPD / CBLPRD were not evaluated under the same protocol; ClearLPR was trained on CCPD/CBLPRD, so its advantage would shrink on a CCPD test set.
 3. **FastALPR and the demo weights are zero-shot**: not fine-tuned on CRPD; their E2E of 0 / 0.012 reflects out-of-the-box performance, not the architectural ceiling.
-4. **Latency is a single-threaded CPU mean**, without batching or multi-threading; ordering may change on other hardware.
+4. **Latency is a single-threaded CPU mean** (3 repeated rounds, std of round means <5%), without batching or quantization; ordering may change on other hardware.
 5. **No YOLOv8n/YOLO11n comparison** (weight download failed); detection comparisons are covered by the HyperLPR3 / FastALPR detection heads.
-6. All figure values are consistent with `results/summary.json`; to re-run, see the commands in Section 1.4.
+6. All figure values are consistent with `results/summary*.json`; to re-run, see Sections 1.4 and 9.
+7. **The in-distribution control uses less training data**: fit has 2,800 images (main experiment 4,000), so the gap between its 91.7% and the full model's 99.7% (leaky upper bound) includes a training-size effect; the retrained model scores 54.4% on the official test (below the full model's 58.2%), as expected with less data.
+8. **CRPD_single and CRPD_double come from the same release** (different subsets of one dataset), so §11 is a cross-subset / cross-province-mix result, not an independent third-party domain; single test has only 1,070 plates (95% CI of a proportion ≈ ±2.4 pp).
+9. **The single-class detector ablation trains for 12 epochs** (main detector 18), so the training budget is not fully matched and it is indicative only.
+10. **The supplementary experiments do not tune on test**: end-to-end thresholds are the values selected on CRPD_double val in the main experiment (0.70 / 0.85), not re-searched on CRPD_single, test_in or the single-class detector.

@@ -1,0 +1,37 @@
+# CN-ALPR 在「同分布对照（fit 2800 图重训）」权重上的推理配置模板（报告第 10 节）
+#
+# 使用方法：把下面所有 /ABS/PATH 替换为仓库中 validation/ 目录的绝对路径，复制为
+# validation/configs/crpd_indist.yaml 后使用；模型需先按 validation/README.md 5.2 第 5 步训练。
+
+detector:
+  model_path: /ABS/PATH/validation/work/models/yolo26n_crpd_indist.onnx
+  input_size: 640
+  conf_threshold: 0.25
+  iou_threshold: 0.45
+  num_classes: 2
+  class_names: [single, double]
+  output_format: auto
+  keypoints: 0
+  providers: [cpu]
+  max_detections: 20
+  double_layer_aspect: 2.0
+
+recognizer:
+  model_path: /ABS/PATH/validation/work/models/lprnet_crpd_indist.onnx
+  meta_path: /ABS/PATH/validation/work/models/lprnet_crpd_indist.meta.json
+  img_height: 32
+  img_width: 128
+  providers: [cpu]
+  double_layer_split: true
+
+rules:
+  min_confidence: 0.80
+  require_valid_pattern: true
+  accept_green: true
+  accept_special: true
+  crop_margin: 0.04
+
+service:
+  host: 127.0.0.1
+  port: 8000
+  max_upload_mb: 10

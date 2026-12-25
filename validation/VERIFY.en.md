@@ -14,12 +14,12 @@ Verification has 4 levels, from lightest to heaviest: **① file integrity (seco
 |---|---|---|---|
 | Raw data | CRPD_double (images + annotations) | **Not shipped** (dataset license); download it yourself | Prepare as described in `README.en.md` Sections 2 and 5 |
 | Data conversion | `gt.json`, `stats.json`, YOLO / recognition crops | Aggregate `stats.json` is shipped (`results/dataset_stats.json`); `gt.json` is generated from your local data | `scripts/crpd_prepare.py` |
-| Training | Training logs, per-epoch metrics, hyper-parameters | `logs/` (YOLO per-epoch `yolo26n_crpd_results.csv`, cleaned training log, LPRNet logs, `eval_all.log`) | Re-run per report Section 3 and `docs/TRAINING.md` |
-| Raw outputs | Per-box detections and per-plate recognition records for every method on val/test | `results/raw/*.json` (24 files, ≈12 MB) | Open them directly; read by `verify_results.py` |
-| Summary | Structured results for all metrics | `results/summary.json`, `results/tables.md`, `results/*_table.csv` | Recompute with `scripts/eval_all.py`; diff with `verify_results.py` |
-| Figures | 17 comparison figures | `figures/01–17*.png` | Regenerate with `scripts/fig_*.py` from `summary.json` + `results/raw` |
+| Training | Training logs, per-epoch metrics, hyper-parameters | `logs/` (YOLO per-epoch `yolo26n_crpd_results.csv`, cleaned training log, LPRNet logs, multi-seed / in-distribution / single-class detector logs, `eval_all.log`) | Re-run per report Section 3 and `docs/TRAINING.md` |
+| Raw outputs | Per-box detections and per-plate recognition records for every method on val/test (including multi-seed, in-distribution, CRPD_single) | `results/raw/*.json` (42 files, ≈18.3 MB) | Open them directly; read by `verify_results.py` |
+| Summary | Structured results for all metrics | `results/summary.json` (main), `results/summary_single.json` / `summary_indist.json` / `summary_multiseed.json` / `bootstrap_ci.json` / `ablation_margin.json` (supplementary), `results/tables.md`, `results/*_table.csv` | Recompute with `scripts/eval_all.py` and `eval_single.py` / `eval_indist.py` / `eval_multiseed.py` / `bootstrap_ci.py` / `ablation_margin.py`; diff with `verify_results.py` |
+| Figures | 22 figures (numbered 01–21, incl. 10b) | `figures/01–21*.png` | Regenerate with `scripts/fig_*.py` and `fig_extra.py` from `summary*.json` + `results/raw` |
 | Environment | Dependency versions, hardware, timing methodology | `env/system-info.txt`, `env/pip-freeze-*.txt` | Reproduce against them |
-| Integrity | SHA-256 of figures, results, raw outputs, logs, environment, scripts and docs | `MANIFEST.sha256` (88 files) | `sha256sum -c` or `verify_results.py --checksums-only` |
+| Integrity | SHA-256 of figures, results, raw outputs, logs, environment, scripts and docs | `MANIFEST.sha256` (141 files) | `sha256sum -c` or `verify_results.py --checksums-only` |
 
 **Raw output format** (for manual spot checks):
 
@@ -50,7 +50,7 @@ sha256sum -c MANIFEST.sha256            # Linux; on macOS: shasum -a 256 -c MANI
 python scripts/verify_results.py --checksums-only
 ```
 
-Expected: `88 files checked, 0 failed`. The manifest covers `figures/`, `results/` (including `raw/`), `logs/`, `env/`, `configs/`, `scripts/`, and the documents `README*.md`, `VERIFY*.md`, `crpd_double_report*.md`.
+Expected: `141 files checked, 0 failed`. The manifest covers `figures/`, `results/` (including `raw/`), `logs/`, `env/`, `configs/`, `scripts/`, and the documents `README*.md`, `VERIFY*.md`, `crpd_double_report*.md`, `PUBLICATION*.md`, `references.bib`.
 
 > Purpose: confirm that the figures, tables, raw predictions and logs you received are identical to what `MANIFEST.sha256` was generated from — nothing altered or replaced.
 
@@ -93,11 +93,34 @@ Actual output recorded in this repository (2026-12-23; the script prints its sum
   OK   clearlpr_ccpd    n=2188 exact=0.7943 CER=0.0919 accepted=1.000
   OK   clearlpr_cblprd  n=2188 exact=0.9223 CER=0.0159 accepted=1.000
 
-[summary] 共比对 310 个指标，不一致 0 个（容差 1e-06）
+== 补充实验（多种子、单类检测消融、同分布对照、CRPD_single 跨数据集）==
+  OK   det  yolo26n_seed42     AP50=0.9830 AP50-95=0.8036 F1@0.70=0.9643
+  OK   det  yolo26n_seed0      AP50=0.9862 AP50-95=0.8176 F1@0.70=0.9713
+  OK   det  yolo26n_seed1      AP50=0.9871 AP50-95=0.8189 F1@0.70=0.9720
+  OK   det  yolo26n_singlecls  AP50=0.9874 AP50-95=0.8171 F1@0.70=0.9770
+  OK   e2e  seed42             P=0.5579 R=0.9518 F1=0.7035
+  OK   e2e  seed0              P=0.5628 R=0.9208 F1=0.6986
+  OK   e2e  seed1              P=0.5664 R=0.9183 F1=0.7006
+  OK   rec  lprnet32_seed42    n=2188 exact=0.5823 CER=0.0633
+  OK   rec  lprnet32_seed0     n=2188 exact=0.5567 CER=0.0680
+  OK   rec  lprnet32_seed1     n=2188 exact=0.5667 CER=0.0659
+  OK   indist det  test_in n_img=800 AP50=0.9840 AP50-95=0.7764 F1=0.9662
+  OK   indist e2e  P=0.8837 R=0.9325 F1=0.9074
+  OK   indist rec  lprnet32_full_on_test_in   n=1525 exact=0.9974 CER=0.0019
+  OK   indist rec  lprnet_indist_on_test_in   n=1525 exact=0.9174 CER=0.0159
+  OK   indist rec  lprnet_indist_on_test      n=2188 exact=0.5439 CER=0.0701
+  OK   single rec  lprnet32           n=1062 exact=0.1949 CER=0.1188
+  OK   single rec  clearlpr_cblprd    n=1062 exact=0.9331 CER=0.0110
+  OK   single det  AP50=0.9901 AP50-95=0.8232
+  OK   single e2e  hyperlpr3    P=0.8208 R=0.9910 F1=0.8979
+  OK   single e2e  finetuned    P=0.1633 R=0.9415 F1=0.2783
+  OK   single e2e  hybrid       P=0.7958 R=0.9970 F1=0.8851
+
+[summary] 共比对 391 个指标，不一致 0 个（容差 1e-06）
 [PASS] 所有指标均可由仓库内原始预测 + CRPD 标注独立复算复现。
 ```
 
-**What is compared** (310 items): detection AP50/AP75/AP50:95, val threshold, P/R/F1 at that threshold, best F1, stratified recall by size/type, prediction counts; E2E accepted/raw P/R/F1/TP/FP/FN, recall by type, clean recall, match statistics (text_ok / text_wrong / unmatched_fp); recognition n, exact-match accuracy, CER, acceptance rate, accuracy on accepted, coverage×accuracy, per-type accuracy, and full-set accuracy.
+**What is compared** (391 items): main experiment (310 items) — detection AP50/AP75/AP50:95, val threshold, P/R/F1 at that threshold, best F1, stratified recall by size/type, prediction counts; E2E accepted/raw P/R/F1/TP/FP/FN, recall by type, clean recall, match statistics (text_ok / text_wrong / unmatched_fp); recognition n, exact-match accuracy, CER, acceptance rate, accuracy on accepted, coverage×accuracy, per-type accuracy, and full-set accuracy. Supplementary experiments — multi-seed / single-class detector ablation (`summary_multiseed.json`: AP50, AP50:95, F1@0.70 of YOLO seeds 42/0/1 and the single-class detector, E2E F1, LPRNet seeds 42/0/1 accuracy and CER); in-distribution control (`summary_indist.json`: AP50 / AP50:95 / F1 of the retrained detector on test_in, E2E P/R/F1 of the retrained pipeline, recognition metrics of the retrained and full LPRNet on test_in and on the official test); CRPD_single (`summary_single.json`: detection AP50 / AP50:95 / F1, E2E P/R/F1 of HyperLPR3 / cn-alpr / hybrid, recognition of LPRNet and ClearLPR). Recomputing CRPD_single detection / E2E needs `work/crpd_single/gt.json` produced by `scripts/crpd_single_prepare.py`; without it the script skips those two blocks with a notice (recognition metrics are still recomputed).
 
 **Manual spot-check examples** (you can check these without any script):
 
@@ -147,6 +170,9 @@ Data preparation and training commands are in `README.en.md` Section 5.2. Key po
 | Detector | YOLO26n (init from `yolo26n.pt`), input 640, 2 classes, batch 32, 30 planned epochs, seed 42, MPS | `logs/yolo26n_crpd_results.csv` (per-epoch P/R/mAP50/mAP50-95, 18 epochs), `logs/train_yolo26n_clean.log` (including the epoch-19 abort due to a transient file-read error) |
 | Recognizer 32×128 | LPRNet-CN init from `models/lprnet.pt` (`--init`), train clean 7,664 / val 1,932, 24 epochs, best val_acc 61.75% | `logs/train_lprnet_crpd.log` |
 | Recognizer 48×160 | Same, 36 epochs, best val_acc 58.70% | `logs/train_lprnet_crpd48.log` |
+| Multi-seed | YOLO seed 0/1 (18 epochs, same hyper-parameters); LPRNet seed 0/1 (24 epochs, same) | `logs/train_yolo26n_seed{0,1}.log`, `logs/train_lprnet_crpd_seed{0,1}.log`; `results/summary_multiseed.json` |
+| In-distribution control | train re-split by image 70/10/20 (seed 0), YOLO26n (18 epochs) and LPRNet (24 epochs) retrained | `logs/train_yolo26n_indist.log`, `logs/train_lprnet_indist.log`; `results/summary_indist.json` |
+| Single-class detector ablation | labels merged into 1 class, 12 epochs | `logs/train_yolo26n_singlecls.log`; `results/summary_multiseed.json` |
 | Threshold selection | For each detection/E2E method, pick the F1-optimal confidence on val and fix it for test | `val_thr` in `results/summary.json`; `eval_all.log` |
 
 **Disclosed deviation**: YOLO26n planned 30 epochs but completed 18 (epoch 19 was interrupted by a transient read error; test AP50 at epoch 17 and 18 is 0.9830 and 0.9833, i.e. plateaued, and epoch 17 `best.pt` was used). A full 30-epoch run may yield slightly higher metrics.
@@ -167,7 +193,7 @@ Data preparation and training commands are in `README.en.md` Section 5.2. Key po
 
 ## 6. Verifying latency numbers
 
-- Method: clean environment (no concurrent jobs), single-process sequential inference; 150 test images for E2E, 400 crops for recognition; mean / p50 / p95; images preloaded into memory, **excluding decoding and any network/service overhead**; ONNX Runtime `CPUExecutionProvider`, default thread count.
+- Method: clean environment (no concurrent jobs), single-process sequential inference; 150 test images for E2E, 400 crops for recognition; **3 repeated rounds**, pooled mean / p50 / p95 plus the standard deviation of the three per-round means (repeatability); images preloaded into memory, **excluding decoding and any network/service overhead**; ONNX Runtime `CPUExecutionProvider`, default thread count.
 - Raw data: `results/timing_ours.json`, `results/timing_ext.json` (merged into `timing_ms` in `summary.json`).
 - Re-measure: `python scripts/measure_timing_ours.py`, `python scripts/measure_timing_ext.py`.
 - Combined pipeline (YOLO26n + ClearLPR) latency is an **estimate**: detection mean + 2.4 × ClearLPR per-plate mean (CRPD_double averages 2.4 plates/image), flagged `"estimated": true` in `summary.json`.
@@ -190,12 +216,12 @@ Data preparation and training commands are in `README.en.md` Section 5.2. Key po
 
 **What it proves**
 
-- Every published metric can be recomputed item by item from the raw predictions shipped in the repo + CRPD annotations (310 items, 0 mismatches).
+- Every published metric can be recomputed item by item from the raw predictions shipped in the repo + CRPD annotations (391 items, 0 mismatches, covering main and supplementary experiments).
 - All figures, tables, logs and raw predictions are covered by a SHA-256 manifest, so any later modification is detectable.
 - Training procedure, environment versions, threshold-selection rule and timing methodology are fully public and can be re-run with the given commands.
 
 **What it cannot prove automatically / what readers should judge themselves**
 
 - Whether the metric definitions and evaluation code are reasonable (definitions and manual formulas are given; `metrics.py` can be audited).
-- The absolute ceiling of the data and models (affected by the cross-province CRPD split, only 12 double-layer plates, YOLO 18/30 epochs, etc. — disclosed in report Section 9 and `README.en.md` Section 7).
-- Latency numbers are from a single run on a single machine (no repeated trials or multi-hardware comparison).
+- The absolute ceiling of the data and models (affected by the cross-province CRPD split, only 12 double-layer plates, YOLO 18/30 epochs, etc. — disclosed in report Section 14, Appendix B and `README.en.md` Section 7).
+- Latency numbers are from a single machine (3 repeated rounds, but no multi-hardware comparison); statistical uncertainty of the supplementary experiments (bootstrap 95% CIs and multi-seed std are reported in report Section 12).

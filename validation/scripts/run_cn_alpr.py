@@ -125,7 +125,14 @@ def main() -> int:
     ap.add_argument("--out-rec", default=None)
     ap.add_argument("--limit", type=int, default=None)
     ap.add_argument("--min-conf", type=float, default=0.80)
+    ap.add_argument("--work-dir", default=None, help="work 目录（默认 work/crpd_double）")
+    ap.add_argument("--src-dir", default=None, help="原始数据目录（默认 CRPD_double）")
     args = ap.parse_args()
+    global WORK, SRC
+    if args.work_dir:
+        WORK = Path(args.work_dir)
+    if args.src_dir:
+        SRC = Path(args.src_dir)
     if args.out_preds:
         run_pipeline(args.config, args.split, args.conf, Path(args.out_preds), args.limit)
     if args.out_rec:

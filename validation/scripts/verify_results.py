@@ -57,9 +57,8 @@ REC_FILES = {
 
 
 def raw_path(name: str) -> Path:
-    """优先读取 results/ 下的新结果；否则读取随仓库分发的 results/raw/ 原始输出。"""
-    p = RES / name
-    return p if p.exists() else RAW / name
+    p = RAW / name
+    return p if p.exists() else RES / name
 
 
 def load_json(p: Path) -> dict:
@@ -239,6 +238,130 @@ def main() -> int:
             chk(f"{key}.per_type[{t}].n", tm["n"], res["per_type"][t]["n"])
         status = "OK" if fails == before else "FAIL"
         print(f"  {status:4s} {key:16s} n={res['n']} exact={res['exact_raw']:.4f} CER={res['cer']:.4f} accepted={res['accepted']:.3f}")
+
+    # ---------------- 补充实验（多种子 / 单类消融 / 同分布对照 / CRPD_single） ----------------
+    print("\n== 补充实验（多种子、单类检测消融、同分布对照、CRPD_single 跨数据集）==")
+    gt_train = M.load_gt(gt_dir, "train")
+
+    def _e2e_chk(prefix: str, pub: dict, preds: dict, gt_split: dict) -> dict:
+        got = M.evaluate_e2e(preds, gt_split, 0.6, use_accepted=True, score_thr=float(pub["score_thr"]))
+        for m in ("precision", "recall", "f1", "tp", "fp", "fn"):
+            if m in pub:
+                chk(f"{prefix}.{m}", pub[m], got[m])
+        return got
+
+    def _rec_chk(prefix: str, pub: dict, fname: str) -> dict | None:
+        fp_ = raw_path(fname)
+        if not fp_.exists():
+            return None
+        got = M.evaluate_recognition(load_json(fp_)["records"], clean_only=True)
+        chk(f"{prefix}.n", pub["n"], got["n"])
+        chk(f"{prefix}.exact_raw", pub["exact_raw"], got["exact_raw"])
+        chk(f"{prefix}.cer", pub["cer"], got["cer"])
+        return got
+
+    # (a) 多种子（YOLO26n / LPRNet seed 0、1）与单类检测消融
+    ms_p = RES / "summary_multiseed.json"
+    if ms_p.exists():
+        ms = load_json(ms_p)
+        thr_ms = float(ms.get("threshold", 0.70))
+        for key, fname in [("yolo26n_seed42", "yolo26n_test_preds.json"), ("yolo26n_seed0", "yolo26n_seed0_test_preds.json"),
+                           ("yolo26n_seed1", "yolo26n_seed1_test_preds.json"), ("yolo26n_singlecls", "yolo26n_singlecls_test_preds.json")]:
+            if key not in ms.get("detection", {}):
+                continue
+            fp_ = raw_path(fname)
+            if not fp_.exists():
+                continue
+            pub = ms["detection"][key]
+            preds = load_json(fp_)["images"]
+            res = M.evaluate_detection(preds, gt, score_thr=0.5)
+            s, tp, fp, ign, n_g = M._collect(preds, gt, 0.5)
+            at = M.pr_f1_at_threshold(s, tp, fp, ign, n_g, thr_ms)
+            before = fails
+            chk(f"multiseed.det.{key}.ap50", pub["ap50"], res["ap50"])
+            chk(f"multiseed.det.{key}.ap50_95", pub["ap50_95"], res["ap50_95"])
+            chk(f"multiseed.det.{key}.f1_at_thr", pub["f1_at_thr"], at["f1"])
+            print(f"  {'OK' if fails == before else 'FAIL':4s} det  {key:18s} AP50={res['ap50']:.4f} AP50-95={res['ap50_95']:.4f} F1@{thr_ms:.2f}={at['f1']:.4f}")
+        for key, fname in [("seed42", "finetuned_test_preds.json"), ("seed0", "finetuned_seed0_test_preds.json"), ("seed1", "finetuned_seed1_test_preds.json")]:
+            if key not in ms.get("e2e", {}):
+                continue
+            fp_ = raw_path(fname)
+            if not fp_.exists():
+                continue
+            pub = dict(ms["e2e"][key]); pub["score_thr"] = thr_ms
+            before = fails
+            got = _e2e_chk(f"multiseed.e2e.{key}", pub, load_json(fp_)["images"], gt)
+            print(f"  {'OK' if fails == before else 'FAIL':4s} e2e  {key:18s} P={got['precision']:.4f} R={got['recall']:.4f} F1={got['f1']:.4f}")
+        for key, fname in [("lprnet32_seed42", "lprnet_crpd_test_rec.json"), ("lprnet32_seed0", "lprnet_crpd_seed0_test_rec.json"),
+                           ("lprnet32_seed1", "lprnet_crpd_seed1_test_rec.json")]:
+            if key not in ms.get("recognition", {}):
+                continue
+            before = fails
+            got = _rec_chk(f"multiseed.rec.{key}", ms["recognition"][key], fname)
+            if got is not None:
+                print(f"  {'OK' if fails == before else 'FAIL':4s} rec  {key:18s} n={got['n']} exact={got['exact_raw']:.4f} CER={got['cer']:.4f}")
+
+    # (b) 同分布对照（CRPD_double train 留出 test_in，800 图 / 1600 牌）
+    id_p = RES / "summary_indist.json"
+    if id_p.exists():
+        ids = load_json(id_p)
+        pub = ids["detection"]["yolo26n"]
+        payload = load_json(raw_path("indist_yolo26n_preds.json"))
+        preds = payload["images"]
+        gt_in = {im: gt_train[im] for im in preds if im in gt_train}
+        res = M.evaluate_detection(preds, gt_in, score_thr=0.5)
+        s, tp, fp, ign, n_g = M._collect(preds, gt_in, 0.5)
+        at = M.pr_f1_at_threshold(s, tp, fp, ign, n_g, float(pub.get("val_thr", 0.70)))
+        before = fails
+        chk("indist.det.ap50", pub["ap50"], res["ap50"])
+        chk("indist.det.ap50_95", pub["ap50_95"], res["ap50_95"])
+        chk("indist.det.f1_at_val_thr", pub["at_val_thr"]["f1"], at["f1"])
+        print(f"  {'OK' if fails == before else 'FAIL':4s} indist det  test_in n_img={len(gt_in)} AP50={res['ap50']:.4f} AP50-95={res['ap50_95']:.4f} F1={at['f1']:.4f}")
+        pub = ids["e2e"]["finetuned"]
+        before = fails
+        got = _e2e_chk("indist.e2e.finetuned", pub, load_json(raw_path("indist_finetuned_preds.json"))["images"], gt_in)
+        print(f"  {'OK' if fails == before else 'FAIL':4s} indist e2e  P={got['precision']:.4f} R={got['recall']:.4f} F1={got['f1']:.4f}")
+        for key, fname in [("lprnet32_full_on_test_in", "lprnet_crpd_test_in_rec.json"), ("lprnet_indist_on_test_in", "lprnet_indist_test_in_rec.json"),
+                           ("lprnet_indist_on_test", "lprnet_indist_test_rec.json")]:
+            if key not in ids.get("recognition", {}):
+                continue
+            before = fails
+            got = _rec_chk(f"indist.rec.{key}", ids["recognition"][key], fname)
+            if got is not None:
+                print(f"  {'OK' if fails == before else 'FAIL':4s} indist rec  {key:26s} n={got['n']} exact={got['exact_raw']:.4f} CER={got['cer']:.4f}")
+
+    # (c) CRPD_single 跨数据集（识别用 oracle 裁剪；检测/端到端需 work/crpd_single/gt.json）
+    sg_p = RES / "summary_single.json"
+    if sg_p.exists():
+        sg = load_json(sg_p)
+        for key, fname in [("lprnet32", "single_lprnet32_rec.json"), ("clearlpr_cblprd", "single_clearlpr_cblprd_rec.json")]:
+            if key not in sg.get("recognition", {}):
+                continue
+            before = fails
+            got = _rec_chk(f"single.rec.{key}", sg["recognition"][key], fname)
+            if got is not None:
+                print(f"  {'OK' if fails == before else 'FAIL':4s} single rec  {key:18s} n={got['n']} exact={got['exact_raw']:.4f} CER={got['cer']:.4f}")
+        sg_dir = gt_dir.parent / "crpd_single"
+        if (sg_dir / "gt.json").exists():
+            gt_sg = M.load_gt(sg_dir, "test")
+            pub = sg["detection"]["yolo26n"]
+            preds = load_json(raw_path("single_yolo26n_preds.json"))["images"]
+            res = M.evaluate_detection(preds, gt_sg, score_thr=0.5)
+            s, tp, fp, ign, n_g = M._collect(preds, gt_sg, 0.5)
+            at = M.pr_f1_at_threshold(s, tp, fp, ign, n_g, float(pub.get("score_thr", 0.5)))
+            before = fails
+            chk("single.det.ap50", pub["ap50"], res["ap50"])
+            chk("single.det.ap50_95", pub["ap50_95"], res["ap50_95"])
+            chk("single.det.f1_at_score_thr", pub["at_score_thr"]["f1"], res["at_score_thr"]["f1"])
+            print(f"  {'OK' if fails == before else 'FAIL':4s} single det  AP50={res['ap50']:.4f} AP50-95={res['ap50_95']:.4f}")
+            for key, fname in [("hyperlpr3", "single_hyperlpr3_preds.json"), ("finetuned", "single_finetuned_preds.json"), ("hybrid", "single_hybrid_preds.json")]:
+                if key not in sg.get("e2e", {}):
+                    continue
+                before = fails
+                got = _e2e_chk(f"single.e2e.{key}", sg["e2e"][key], load_json(raw_path(fname))["images"], gt_sg)
+                print(f"  {'OK' if fails == before else 'FAIL':4s} single e2e  {key:12s} P={got['precision']:.4f} R={got['recall']:.4f} F1={got['f1']:.4f}")
+        else:
+            print("  (跳过 CRPD_single 检测/端到端复算：未找到 work/crpd_single/gt.json，运行 scripts/crpd_single_prepare.py 后重试)")
 
     print(f"\n[summary] 共比对 {checks} 个指标，不一致 {fails} 个（容差 {args.tol:g}）")
     if fails == 0:

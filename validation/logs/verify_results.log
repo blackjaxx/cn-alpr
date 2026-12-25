@@ -1,0 +1,48 @@
+[gt] test 图像 1102 张 / GT 牌 2204 个；val 图像 1000 张 / GT 牌 1997 个
+
+== 检测（COCO AP + val 阈值固定后的 P/R/F1）==
+  OK   demo       AP50=0.0387 AP50-95=0.0202 val_thr=0.10 F1@thr=0.1385
+  OK   classical  AP50=0.4705 AP50-95=0.2848 val_thr=0.50 F1@thr=0.5911
+  OK   fastalpr   AP50=0.9025 AP50-95=0.5736 val_thr=0.25 F1@thr=0.8754
+  OK   hyperlpr3  AP50=0.9478 AP50-95=0.6747 val_thr=0.85 F1@thr=0.9195
+  OK   yolo26n    AP50=0.9830 AP50-95=0.8036 val_thr=0.70 F1@thr=0.9643
+
+== 端到端（CRPD 口径：IoU>0.6 且文本完全一致）==
+  OK   hyperlpr3  thr=0.85 accepted P=0.7660 R=0.9640 F1=0.8536
+  OK   fastalpr   thr=0.25 accepted P=0.0000 R=0.0000 F1=0.0000
+  OK   demo       thr=0.10 accepted P=0.0985 R=0.0062 F1=0.0117
+  OK   finetuned  thr=0.70 accepted P=0.5579 R=0.9518 F1=0.7035
+  OK   hybrid     thr=0.70 accepted P=0.8663 R=0.9792 F1=0.9193
+
+== 识别（oracle GT 裁剪，clean 子集）==
+  OK   demo             n=2188 exact=0.0398 CER=0.3594 accepted=0.384
+  OK   lprnet32         n=2188 exact=0.5823 CER=0.0633 accepted=0.991
+  OK   lprnet48         n=2188 exact=0.5731 CER=0.0648 accepted=0.981
+  OK   clearlpr_ccpd    n=2188 exact=0.7943 CER=0.0919 accepted=1.000
+  OK   clearlpr_cblprd  n=2188 exact=0.9223 CER=0.0159 accepted=1.000
+
+== 补充实验（多种子、单类检测消融、同分布对照、CRPD_single 跨数据集）==
+  OK   det  yolo26n_seed42     AP50=0.9830 AP50-95=0.8036 F1@0.70=0.9643
+  OK   det  yolo26n_seed0      AP50=0.9862 AP50-95=0.8176 F1@0.70=0.9713
+  OK   det  yolo26n_seed1      AP50=0.9871 AP50-95=0.8189 F1@0.70=0.9720
+  OK   det  yolo26n_singlecls  AP50=0.9874 AP50-95=0.8171 F1@0.70=0.9770
+  OK   e2e  seed42             P=0.5579 R=0.9518 F1=0.7035
+  OK   e2e  seed0              P=0.5628 R=0.9208 F1=0.6986
+  OK   e2e  seed1              P=0.5664 R=0.9183 F1=0.7006
+  OK   rec  lprnet32_seed42    n=2188 exact=0.5823 CER=0.0633
+  OK   rec  lprnet32_seed0     n=2188 exact=0.5567 CER=0.0680
+  OK   rec  lprnet32_seed1     n=2188 exact=0.5667 CER=0.0659
+  OK   indist det  test_in n_img=800 AP50=0.9840 AP50-95=0.7764 F1=0.9662
+  OK   indist e2e  P=0.8837 R=0.9325 F1=0.9074
+  OK   indist rec  lprnet32_full_on_test_in   n=1525 exact=0.9974 CER=0.0019
+  OK   indist rec  lprnet_indist_on_test_in   n=1525 exact=0.9174 CER=0.0159
+  OK   indist rec  lprnet_indist_on_test      n=2188 exact=0.5439 CER=0.0701
+  OK   single rec  lprnet32           n=1062 exact=0.1949 CER=0.1188
+  OK   single rec  clearlpr_cblprd    n=1062 exact=0.9331 CER=0.0110
+  OK   single det  AP50=0.9901 AP50-95=0.8232
+  OK   single e2e  hyperlpr3    P=0.8208 R=0.9910 F1=0.8979
+  OK   single e2e  finetuned    P=0.1633 R=0.9415 F1=0.2783
+  OK   single e2e  hybrid       P=0.7958 R=0.9970 F1=0.8851
+
+[summary] 共比对 391 个指标，不一致 0 个（容差 1e-06）
+[PASS] 所有指标均可由仓库内原始预测 + CRPD 标注独立复算复现。

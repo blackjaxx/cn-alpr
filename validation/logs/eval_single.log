@@ -1,0 +1,7 @@
+[single det] AP50=0.990 AP50-95=0.823 F1@0.70=0.924
+[single e2e] hyperlpr3  P=0.821 R=0.991 F1=0.898 (tp=994 fp=217 fn=9)
+[single e2e] finetuned  P=0.163 R=0.941 F1=0.278 (tp=193 fp=989 fn=12)
+[single e2e] hybrid     P=0.796 R=0.997 F1=0.885 (tp=986 fp=253 fn=3)
+[single rec] lprnet32         n=1062 exact=0.1949 CER=0.1188 桂=0.146 云=0.045 川=0.926
+[single rec] clearlpr_cblprd  n=1062 exact=0.9331 CER=0.0110 桂=0.930 云=0.965 川=0.861
+saved /Users/baigeer/WorkBuddy AI/2026-12-21-12-02-49/validation/results/summary_single.json

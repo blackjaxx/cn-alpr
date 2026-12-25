@@ -21,7 +21,14 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--split", default="test")
     ap.add_argument("--out", required=True)
+    ap.add_argument("--work-dir", default=None, help="work 目录（默认 work/crpd_double）")
+    ap.add_argument("--src-dir", default=None, help="原始数据目录（默认 CRPD_double）")
     args = ap.parse_args()
+    global WORK, SRC
+    if args.work_dir:
+        WORK = Path(args.work_dir)
+    if args.src_dir:
+        SRC = Path(args.src_dir)
     import hyperlpr3 as lpr3
 
     catcher = lpr3.LicensePlateCatcher(detect_level=lpr3.DETECT_LEVEL_LOW)

@@ -17,13 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import metrics as M  # noqa: E402
 
 RES = ROOT / "results"
-
-
-def rpath(name: str) -> Path:
-    """优先读取 results/ 下的新结果；否则读取随仓库分发的 results/raw/ 原始输出。"""
-    p = RES / name
-    return p if p.exists() else RES / "raw" / name
-FIGS = ROOT / "figures"
+FIGS = ROOT / "figs"
 WORK = ROOT / "work" / "crpd_double"
 SRC = Path(os.environ.get("CRPD_DOUBLE_DIR", str(Path(__file__).resolve().parents[2] / "data" / "CRPD_double")))
 
@@ -99,7 +93,7 @@ def make_grid(tiles, cols: int, out_path: Path):
 
 
 def rec_crops_figure():
-    recs = json.loads((rpath("lprnet_crpd_test_rec.json")).read_text(encoding="utf-8"))["records"]
+    recs = json.loads((RES / "lprnet_crpd_test_rec.json").read_text(encoding="utf-8"))["records"]
     recs = [r for r in recs if r["clean"]]
     correct = sorted([r for r in recs if r["raw"] == r["gt"]], key=lambda r: -r["conf"])[:8]
     wrong = sorted([r for r in recs if r["raw"] != r["gt"] and len(r["raw"]) == len(r["gt"]) and r["raw"][0] != r["gt"][0]], key=lambda r: -r["conf"])[:8]
@@ -117,7 +111,7 @@ def rec_crops_figure():
 
 
 def pipeline_figures():
-    path = rpath("finetuned_test_preds.json")
+    path = RES / "finetuned_test_preds.json"
     if not path.exists():
         print("finetuned preds missing, skip qualitative pipeline figures")
         return
@@ -199,13 +193,13 @@ def method_samples():
         ("hyperlpr3", "HyperLPR3 (zero-shot)", "hyperlpr_test_preds.json"),
         ("yolo26n", "YOLO26n 微调检测", "yolo26n_test_preds.json"),
     ]
-    if (rpath("finetuned_test_preds.json")).exists():
+    if (RES / "finetuned_test_preds.json").exists():
         methods.append(("finetuned", "cn-alpr 微调管线", "finetuned_test_preds.json"))
     preds_all, thrs = {}, {}
     for k, label, fname in methods:
-        if not (rpath(fname)).exists():
+        if not (RES / fname).exists():
             continue
-        preds_all[k] = json.loads((rpath(fname)).read_text(encoding="utf-8"))["images"]
+        preds_all[k] = json.loads((RES / fname).read_text(encoding="utf-8"))["images"]
         if k == "finetuned":
             thrs[k] = summary["e2e"]["finetuned"]["val_thr"]
         elif k == "demo":

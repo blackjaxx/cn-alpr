@@ -1,0 +1,16 @@
+[det] demo       AP50 0.039 [0.031, 0.050] F1 0.138 [0.123, 0.153]
+[det] classical  AP50 0.470 [0.448, 0.497] F1 0.591 [0.570, 0.610]
+[det] fastalpr   AP50 0.903 [0.895, 0.918] F1 0.875 [0.865, 0.886]
+[det] hyperlpr3  AP50 0.948 [0.935, 0.953] F1 0.920 [0.912, 0.928]
+[det] yolo26n    AP50 0.983 [0.981, 0.985] F1 0.964 [0.959, 0.970]
+[e2e] hyperlpr3  F1 0.854 [0.843, 0.865]
+[e2e] fastalpr   F1 0.000 [0.000, 0.000]
+[e2e] demo       F1 0.012 [0.005, 0.018]
+[e2e] finetuned  F1 0.703 [0.690, 0.717]
+[e2e] hybrid     F1 0.919 [0.911, 0.928]
+[rec] demo       acc 0.040 [0.032, 0.048] CER 0.359
+[rec] lprnet32   acc 0.582 [0.562, 0.604] CER 0.063
+[rec] lprnet48   acc 0.573 [0.553, 0.595] CER 0.065
+[rec] clearlpr_ccpd acc 0.794 [0.777, 0.810] CER 0.092
+[rec] clearlpr_cblprd acc 0.922 [0.911, 0.934] CER 0.016
+saved /Users/baigeer/WorkBuddy AI/2026-12-21-12-02-49/validation/results/bootstrap_ci.json

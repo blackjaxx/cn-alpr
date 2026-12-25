@@ -18,13 +18,7 @@ plt.rcParams["axes.unicode_minus"] = False
 
 ROOT = Path(__file__).resolve().parents[1]
 RES = ROOT / "results"
-
-
-def rpath(name: str) -> Path:
-    """优先读取 results/ 下的新结果；否则读取随仓库分发的 results/raw/ 原始输出。"""
-    p = RES / name
-    return p if p.exists() else RES / "raw" / name
-FIGS = ROOT / "figures"
+FIGS = ROOT / "figs"
 WORK = ROOT / "work" / "crpd_double"
 
 REC_FILES = {
@@ -67,7 +61,7 @@ def main() -> None:
     ax = axes[1]
     names, seen_acc, unseen_acc, colors = [], [], [], []
     for k, (label, fname, col) in REC_FILES.items():
-        recs = [r for r in json.loads((rpath(fname)).read_text(encoding="utf-8"))["records"] if r["clean"]]
+        recs = [r for r in json.loads((RES / fname).read_text(encoding="utf-8"))["records"] if r["clean"]]
         s = [r for r in recs if r["gt"][0] == "川"]
         u = [r for r in recs if r["gt"][0] != "川"]
         names.append(label)
@@ -90,7 +84,7 @@ def main() -> None:
 
     # (c) 省份混淆 Top10（LPRNet32 微调）
     ax = axes[2]
-    recs = [r for r in json.loads((rpath("lprnet_crpd_test_rec.json")).read_text(encoding="utf-8"))["records"] if r["clean"]]
+    recs = [r for r in json.loads((RES / "lprnet_crpd_test_rec.json").read_text(encoding="utf-8"))["records"] if r["clean"]]
     conf = Counter((r["gt"][0], r["raw"][0]) for r in recs if len(r["raw"]) == len(r["gt"]) and r["raw"][0] != r["gt"][0])
     top = conf.most_common(10)[::-1]
     ax.barh([f"{a} → {b}" for (a, b), _ in top], [n for _, n in top], color="#8e24aa")

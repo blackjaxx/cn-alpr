@@ -8,7 +8,7 @@
 
 ---
 
-> **English documentation**: validation report [`validation/crpd_double_report.en.md`](validation/crpd_double_report.en.md) · verification guide [`validation/VERIFY.en.md`](validation/VERIFY.en.md) · validation overview [`validation/README.en.md`](validation/README.en.md)
+> **English documentation**: validation report [`validation/crpd_double_report.en.md`](validation/crpd_double_report.en.md) · verification guide [`validation/VERIFY.en.md`](validation/VERIFY.en.md) · validation overview [`validation/README.en.md`](validation/README.en.md) · publication notes [`validation/PUBLICATION.en.md`](validation/PUBLICATION.en.md)
 
 ---
 
@@ -134,8 +134,9 @@ docker run --rm -p 8000:8000 cn-alpr
 
 - 完整报告：[`validation/crpd_double_report.md`](validation/crpd_double_report.md)（English: [`crpd_double_report.en.md`](validation/crpd_double_report.en.md)）
 - 验证说明与复现步骤：[`validation/README.md`](validation/README.md)（English: [`README.en.md`](validation/README.en.md)）
-- **如何核验（是否真实结果）**：[`validation/VERIFY.md`](validation/VERIFY.md)（English: [`VERIFY.en.md`](validation/VERIFY.en.md)）— 证据链、文件 SHA-256 清单、指标独立复算脚本（`validation/scripts/verify_results.py`，310 项指标 0 不一致）
-- 全部表格与图表：[`validation/results/tables.md`](validation/results/tables.md)、`validation/figures/01–17`
+- **如何核验（是否真实结果）**：[`validation/VERIFY.md`](validation/VERIFY.md)（English: [`VERIFY.en.md`](validation/VERIFY.en.md)）— 证据链、文件 SHA-256 清单、指标独立复算脚本（`validation/scripts/verify_results.py`，391 项指标 0 不一致）
+- 投稿与发布说明（可用性声明、许可合规、AI 使用声明、投稿检查清单）：[`validation/PUBLICATION.md`](validation/PUBLICATION.md)（English: [`PUBLICATION.en.md`](validation/PUBLICATION.en.md)）· 参考文献 [`validation/references.bib`](validation/references.bib)
+- 全部表格与图表：[`validation/results/tables.md`](validation/results/tables.md)、`validation/figures/01–21`（22 个图）
 - 证据文件：原始预测 `validation/results/raw/`、训练日志 `validation/logs/`、环境与依赖 `validation/env/`、校验和 `validation/MANIFEST.sha256`
 
 **测试集结果摘要**（CRPD_double test，1102 图 / 2204 牌）
@@ -154,7 +155,7 @@ docker run --rm -p 8000:8000 cn-alpr
 | 识别（oracle 裁剪，clean n=2188） | ClearLPR（CCPD+CBLPRD） | 92.2% / CER 0.016 |
 | 识别（oracle 裁剪） | **LPRNet-CN 微调（32×128，本工程）** | 58.2% / CER 0.063 |
 | 识别（oracle 裁剪） | 本仓库演示权重 | 4.0% / CER 0.359 |
-| 延迟（M4 Max CPU，ONNX RT） | **CN-ALPR 微调管线** | 17.6 ms/图（HyperLPR3 22.1 ms；YOLO26n+ClearLPR 估算 13.2 ms） |
+| 延迟（M4 Max CPU，ONNX RT，3 轮均值） | **CN-ALPR 微调管线** | 17.85 ms/图（HyperLPR3 22.78 ms；YOLO26n+ClearLPR 估算 13.3 ms） |
 
 **验证结论要点**
 
@@ -162,8 +163,11 @@ docker run --rm -p 8000:8000 cn-alpr
 2. **瓶颈在识别器的省份覆盖，而非检测或架构**：端到端错误中 95% 是"框对了但字认错"；914 个识别错误里 826 个（90.4%）是省份字符错。原因是 **CRPD 官方划分按区域分组、test 省份与 train 不重叠**（train 川牌占 60.4%，云/桂/宁/沪/赣/渝在 train 几乎为 0），LPRNet-CN 微调后川牌 92.4% vs 非川牌 22.0%。把识别器换成省份覆盖更全的 ClearLPR，同一检测器端到端 F1 即从 0.703 → 0.919。
 3. **拒识改进**：整牌平均置信度几乎不校准；改用省份字符熵 `h0≤0.1` 可在 60.1% 覆盖率下达到 87.4% 准确率（不拒识 58.2%），可直接落地为"低置信度转人工/多帧投票"。
 4. **改进优先级**：① 用省份/类型均衡的识别数据重训（`validation/scripts/crpd_single_crops.py` 已提供从 CRPD_single 均衡抽样 4912 张裁剪的脚本）；② 换/蒸馏省份覆盖更全的识别器；③ 省份熵拒识 + 多帧投票；④ 补双层牌/白牌/黄牌数据。
+5. **同分布对照**（报告第 10 节）：官方跨省划分把识别率压低约 37 个百分点——在 train 留出的同省 test_in（800 图 / 1600 牌）上重训的 LPRNet 达 91.74%（川 90.5% / 非川 93.6%），跨省官方 test 仅 54.39%；检测 AP50 0.984（跨省 0.983），端到端 F1 0.907（跨省 0.703）。
+6. **CRPD_single 跨数据集**（报告第 11 节）：检测 AP50 0.990 泛化良好，识别掉到 19.5%（桂 14.6% / 云 4.5%）；ClearLPR 93.3%；端到端 HyperLPR3 F1 0.898 > YOLO26n+ClearLPR 0.885 > cn-alpr 微调 0.278。
+7. **稳健性**（报告第 12 节）：LPRNet 三个 seed 56.86% ± 1.29pp；配对 bootstrap 95% CI 下主结论差距均不重叠（hybrid F1 0.919 [0.911,0.928] vs HyperLPR3 0.854 [0.843,0.865]）；裁剪 margin=0.04 最优；多轮延迟 17.85±0.28 ms vs 22.78±1.06 ms。
 
-> 说明：CRPD 官方划分为跨省泛化评测，微调模型的 test 数字偏保守；该结论与局限详见报告第 1.2、9 节。
+> 说明：CRPD 官方划分为跨省泛化评测，微调模型的 test 数字偏保守；该结论与局限详见报告第 1.2、10 节。
 
 ## 6. 训练自己的模型（推荐：CCPD + 自采数据）
 
@@ -295,9 +299,11 @@ cn-alpr/
 │   ├── crpd_double_report.md / .en.md   # 验证报告（中文 / English）
 │   ├── README.md / README.en.md         # 验证说明与复现步骤（中文 / English）
 │   ├── VERIFY.md / VERIFY.en.md         # 独立核验指南（证据链 / 复算 / 重跑）
+│   ├── PUBLICATION.md / .en.md          # 投稿材料：可用性声明、许可合规、归属、AI 使用声明、检查清单
+│   ├── references.bib       # 参考文献 BibTeX
 │   ├── MANIFEST.sha256      # 数据类文件 SHA-256 清单
-│   ├── figures/             # 17 张对比图
-│   ├── results/             # summary.json / tables.md / 主表 CSV / raw 原始预测
+│   ├── figures/             # 22 个图（编号 01–21，含 10b）
+│   ├── results/             # summary*.json / tables.md / 主表 CSV / raw 原始预测
 │   ├── logs/                # 训练日志与逐轮指标
 │   ├── env/                 # 环境、依赖版本、计时口径
 │   ├── scripts/             # 数据准备、推理、评测、核验、出图、计时脚本

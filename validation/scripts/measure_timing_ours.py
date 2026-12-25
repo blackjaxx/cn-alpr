@@ -28,8 +28,30 @@ SRC = Path(os.environ.get("CRPD_DOUBLE_DIR", str(Path(__file__).resolve().parent
 N = 150
 
 
+ROUNDS = 3
+
+
 def stats(times):
     return {"n": len(times), "mean_ms": float(np.mean(times)), "p50_ms": float(np.percentile(times, 50)), "p95_ms": float(np.percentile(times, 95))}
+
+
+def multi_round(fn, items):
+    """多轮重复测量：每轮对全部样本计一次时，返回汇总（合并所有轮）与每轮均值。"""
+    rounds = []
+    pooled = []
+    for _ in range(ROUNDS):
+        ts = []
+        for x in items:
+            t0 = time.perf_counter(); fn(x); ts.append((time.perf_counter() - t0) * 1000)
+        rounds.append(stats(ts))
+        pooled.extend(ts)
+    out = stats(pooled)
+    out["rounds"] = ROUNDS
+    out["rounds_mean_ms"] = [r["mean_ms"] for r in rounds]
+    out["rounds_p50_ms"] = [r["p50_ms"] for r in rounds]
+    out["rounds_p95_ms"] = [r["p95_ms"] for r in rounds]
+    out["rounds_mean_std_ms"] = float(np.std(out["rounds_mean_ms"], ddof=1)) if ROUNDS > 1 else 0.0
+    return out
 
 
 def main() -> int:
@@ -43,37 +65,25 @@ def main() -> int:
     pipe = PlatePipeline.from_config(cfg)
     for im in images[:5]:
         pipe.recognize(im)
-    ts = []
-    for im in images:
-        t0 = time.perf_counter(); pipe.recognize(im); ts.append((time.perf_counter() - t0) * 1000)
-    out["demo_pipeline"] = stats(ts)
+    out["demo_pipeline"] = multi_round(pipe.recognize, images)
 
     # 微调管线
     cfg2 = load_config(str(ROOT / "work" / "configs" / "crpd_finetuned.yaml"))
     pipe2 = PlatePipeline.from_config(cfg2)
     for im in images[:5]:
         pipe2.recognize(im)
-    ts = []
-    for im in images:
-        t0 = time.perf_counter(); pipe2.recognize(im); ts.append((time.perf_counter() - t0) * 1000)
-    out["finetuned_pipeline"] = stats(ts)
+    out["finetuned_pipeline"] = multi_round(pipe2.recognize, images)
 
     # 微调检测器单跑
     det = pipe2.detector
     for im in images[:5]:
         det.detect(im)
-    ts = []
-    for im in images:
-        t0 = time.perf_counter(); det.detect(im); ts.append((time.perf_counter() - t0) * 1000)
-    out["yolo26n_det"] = stats(ts)
+    out["yolo26n_det"] = multi_round(det.detect, images)
 
     # 传统 CV
     for im in images[:5]:
         run_classical.detect_classical(im)
-    ts = []
-    for im in images:
-        t0 = time.perf_counter(); run_classical.detect_classical(im); ts.append((time.perf_counter() - t0) * 1000)
-    out["classical"] = stats(ts)
+    out["classical"] = multi_round(run_classical.detect_classical, images)
 
     # 识别器（oracle crops，按牌）
     rows = [r for r in csv.DictReader(open(WORK / "rec" / "labels.csv", encoding="utf-8")) if r["split"] == "test"][:400]
@@ -87,14 +97,11 @@ def main() -> int:
                                                     meta_path=str((ROOT / meta).resolve()) if not meta.startswith("/") else meta), "/")
         for c in crops[:10]:
             rec.recognize(c)
-        ts = []
-        for c in crops:
-            t0 = time.perf_counter(); rec.recognize(c); ts.append((time.perf_counter() - t0) * 1000)
-        out[tag] = stats(ts)
+        out[tag] = multi_round(rec.recognize, crops)
 
     (ROOT / "results" / "timing_ours.json").write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
     for k, v in out.items():
-        print(f"{k:20s} mean={v['mean_ms']:.2f} p50={v['p50_ms']:.2f} p95={v['p95_ms']:.2f}")
+        print(f"{k:20s} mean={v['mean_ms']:.2f} p50={v['p50_ms']:.2f} p95={v['p95_ms']:.2f} rounds={[round(x,2) for x in v['rounds_mean_ms']]} std={v['rounds_mean_std_ms']:.2f}")
     return 0
 
 

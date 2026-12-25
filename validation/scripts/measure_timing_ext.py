@@ -21,8 +21,30 @@ CL = ROOT / "research" / "clearlpr"
 N = 150
 
 
+ROUNDS = 3
+
+
 def stats(times):
     return {"n": len(times), "mean_ms": float(np.mean(times)), "p50_ms": float(np.percentile(times, 50)), "p95_ms": float(np.percentile(times, 95))}
+
+
+def multi_round(fn, items):
+    """多轮重复测量：每轮对全部样本计一次时，返回汇总（合并所有轮）与每轮均值。"""
+    rounds = []
+    pooled = []
+    for _ in range(ROUNDS):
+        ts = []
+        for x in items:
+            t0 = time.perf_counter(); fn(x); ts.append((time.perf_counter() - t0) * 1000)
+        rounds.append(stats(ts))
+        pooled.extend(ts)
+    out = stats(pooled)
+    out["rounds"] = ROUNDS
+    out["rounds_mean_ms"] = [r["mean_ms"] for r in rounds]
+    out["rounds_p50_ms"] = [r["p50_ms"] for r in rounds]
+    out["rounds_p95_ms"] = [r["p95_ms"] for r in rounds]
+    out["rounds_mean_std_ms"] = float(np.std(out["rounds_mean_ms"], ddof=1)) if ROUNDS > 1 else 0.0
+    return out
 
 
 def main() -> int:
@@ -35,19 +57,13 @@ def main() -> int:
     catcher = lpr3.LicensePlateCatcher(detect_level=lpr3.DETECT_LEVEL_LOW)
     for im in images[:5]:
         catcher(im)
-    ts = []
-    for im in images:
-        t0 = time.perf_counter(); catcher(im); ts.append((time.perf_counter() - t0) * 1000)
-    out["hyperlpr3"] = stats(ts)
+    out["hyperlpr3"] = multi_round(catcher, images)
 
     from fast_alpr import ALPR
     alpr = ALPR(detector_model="yolo-v9-t-384-license-plate-end2end", detector_conf_thresh=0.25)
     for im in images[:5]:
         alpr.predict(im)
-    ts = []
-    for im in images:
-        t0 = time.perf_counter(); alpr.predict(im); ts.append((time.perf_counter() - t0) * 1000)
-    out["fastalpr"] = stats(ts)
+    out["fastalpr"] = multi_round(alpr.predict, images)
 
     # ClearLPR 识别（oracle 裁剪）
     spec = importlib.util.spec_from_file_location("_vocab", CL / "tools" / "vocab.py")
@@ -64,14 +80,11 @@ def main() -> int:
         crops.append(np.ascontiguousarray(((x * 2 - 1)[None])))
     for c in crops[:10]:
         sess.run(None, {inp.name: c})
-    ts = []
-    for c in crops:
-        t0 = time.perf_counter(); sess.run(None, {inp.name: c}); ts.append((time.perf_counter() - t0) * 1000)
-    out["clearlpr_rec"] = stats(ts)
+    out["clearlpr_rec"] = multi_round(lambda c: sess.run(None, {inp.name: c}), crops)
 
     (ROOT / "results" / "timing_ext.json").write_text(json.dumps(out, ensure_ascii=False, indent=2), encoding="utf-8")
     for k, v in out.items():
-        print(f"{k:20s} mean={v['mean_ms']:.2f} p50={v['p50_ms']:.2f} p95={v['p95_ms']:.2f}")
+        print(f"{k:20s} mean={v['mean_ms']:.2f} p50={v['p50_ms']:.2f} p95={v['p95_ms']:.2f} rounds={[round(x,2) for x in v['rounds_mean_ms']]} std={v['rounds_mean_std_ms']:.2f}")
     return 0
 
 

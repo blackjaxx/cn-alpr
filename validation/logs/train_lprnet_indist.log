@@ -1,0 +1,32 @@
+/Users/baigeer/WorkBuddy AI/2026-12-21-12-02-49/cn-alpr/training/train_recognizer.py:113: DeprecationWarning: You are using the legacy TorchScript-based ONNX export. Starting in PyTorch 2.9, the new torch.export-based ONNX exporter has become the default. Learn more about the new export logic: https://docs.pytorch.org/docs/stable/onnx_export.html. For exporting control flow: https://pytorch.org/tutorials/beginner/onnx/export_control_flow_model_to_onnx_tutorial.html
+  torch.onnx.export(model_cpu, dummy, str(onnx_path), dynamo=False, **kwargs)
+[info] device=mps
+[info] train=5374 val=765 charset=73
+[info] 从 models/lprnet.pt 初始化权重 (val_acc=0.8925)
+[info] LPRNet 参数量: 4.54M
+[epoch 001] train_loss=0.3944 val_loss=0.1478 val_acc=0.8340 lr=7.97e-04 time=3.3s
+[epoch 002] train_loss=0.1404 val_loss=0.1200 val_acc=0.8719 lr=7.87e-04 time=3.2s
+[epoch 003] train_loss=0.1057 val_loss=0.1029 val_acc=0.8915 lr=7.70e-04 time=3.2s
+[epoch 004] train_loss=0.0927 val_loss=0.1155 val_acc=0.8797 lr=7.47e-04 time=3.2s
+[epoch 005] train_loss=0.0775 val_loss=0.1011 val_acc=0.8954 lr=7.19e-04 time=3.2s
+[epoch 006] train_loss=0.0683 val_loss=0.1023 val_acc=0.9059 lr=6.85e-04 time=3.2s
+[epoch 007] train_loss=0.0587 val_loss=0.0966 val_acc=0.9163 lr=6.47e-04 time=3.2s
+[epoch 008] train_loss=0.0497 val_loss=0.0986 val_acc=0.9085 lr=6.04e-04 time=3.2s
+[epoch 009] train_loss=0.0425 val_loss=0.1059 val_acc=0.9072 lr=5.58e-04 time=3.2s
+[epoch 010] train_loss=0.0449 val_loss=0.1067 val_acc=0.9033 lr=5.09e-04 time=3.2s
+[epoch 011] train_loss=0.0395 val_loss=0.1069 val_acc=0.9137 lr=4.59e-04 time=3.2s
+[epoch 012] train_loss=0.0342 val_loss=0.0994 val_acc=0.8993 lr=4.08e-04 time=3.2s
+[epoch 013] train_loss=0.0296 val_loss=0.0946 val_acc=0.9242 lr=3.57e-04 time=3.2s
+[epoch 014] train_loss=0.0268 val_loss=0.0955 val_acc=0.9190 lr=3.07e-04 time=3.3s
+[epoch 015] train_loss=0.0259 val_loss=0.0920 val_acc=0.9216 lr=2.58e-04 time=3.3s
+[epoch 016] train_loss=0.0222 val_loss=0.0967 val_acc=0.9190 lr=2.12e-04 time=3.4s
+[epoch 017] train_loss=0.0195 val_loss=0.0942 val_acc=0.9163 lr=1.69e-04 time=3.2s
+[epoch 018] train_loss=0.0193 val_loss=0.0917 val_acc=0.9229 lr=1.31e-04 time=3.3s
+[epoch 019] train_loss=0.0180 val_loss=0.0960 val_acc=0.9190 lr=9.70e-05 time=3.2s
+[epoch 020] train_loss=0.0187 val_loss=0.0953 val_acc=0.9216 lr=6.85e-05 time=3.3s
+[epoch 021] train_loss=0.0137 val_loss=0.0956 val_acc=0.9229 lr=4.58e-05 time=3.3s
+[epoch 022] train_loss=0.0158 val_loss=0.0948 val_acc=0.9203 lr=2.94e-05 time=3.3s
+[epoch 023] train_loss=0.0155 val_loss=0.0955 val_acc=0.9229 lr=1.94e-05 time=3.3s
+[epoch 024] train_loss=0.0143 val_loss=0.0954 val_acc=0.9229 lr=1.60e-05 time=3.3s
+[info] best val_acc=0.9242, checkpoint=../validation/work/models/lprnet_crpd_indist.pt, meta=../validation/work/models/lprnet_crpd_indist_meta.json
+[onnx] 已导出 ../validation/work/models/lprnet_crpd_indist.onnx  output=(1, 32, 73)

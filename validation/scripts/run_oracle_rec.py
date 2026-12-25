@@ -29,14 +29,16 @@ def main() -> int:
     ap.add_argument("--out", required=True)
     ap.add_argument("--min-conf", type=float, default=0.80)
     ap.add_argument("--tag", default="")
+    ap.add_argument("--labels", default=str(WORK / "rec" / "labels.csv"), help="labels csv（path,text,split,...）")
     args = ap.parse_args()
     cfg = RecognizerConfig(model_path=str(Path(args.onnx).resolve()), meta_path=str(Path(args.meta).resolve()))
     rec = OnnxLprnetRecognizer(cfg, "/")
-    rows = [r for r in csv.DictReader(open(WORK / "rec" / "labels.csv", encoding="utf-8")) if r["split"] == args.split]
+    labels_path = Path(args.labels).resolve()
+    rows = [r for r in csv.DictReader(open(labels_path, encoding="utf-8")) if r["split"] == args.split]
     records = []
     times = []
     for i, r in enumerate(rows):
-        img = cv2.imread(str(WORK / "rec" / r["path"]))
+        img = cv2.imread(str(labels_path.parent / r["path"]))
         t0 = time.perf_counter()
         out = rec.recognize(img)
         times.append((time.perf_counter() - t0) * 1000.0)
