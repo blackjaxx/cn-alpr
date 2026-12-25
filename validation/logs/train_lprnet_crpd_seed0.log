@@ -1,46 +1,32 @@
+/Users/baigeer/WorkBuddy AI/2026-12-21-12-02-49/cn-alpr/training/train_recognizer.py:113: DeprecationWarning: You are using the legacy TorchScript-based ONNX export. Starting in PyTorch 2.9, the new torch.export-based ONNX exporter has become the default. Learn more about the new export logic: https://docs.pytorch.org/docs/stable/onnx_export.html. For exporting control flow: https://pytorch.org/tutorials/beginner/onnx/export_control_flow_model_to_onnx_tutorial.html
+  torch.onnx.export(model_cpu, dummy, str(onnx_path), dynamo=False, **kwargs)
 [info] device=mps
 [info] train=7664 val=1932 charset=73
 [info] 从 models/lprnet.pt 初始化权重 (val_acc=0.8925)
 [info] LPRNet 参数量: 4.54M
-[epoch 001] train_loss=0.3251 val_loss=0.4869 val_acc=0.4871 lr=7.97e-04 time=6.1s
+[epoch 001] train_loss=0.3251 val_loss=0.4869 val_acc=0.4871 lr=7.97e-04 time=6.0s
 [epoch 002] train_loss=0.1223 val_loss=0.4651 val_acc=0.5062 lr=7.87e-04 time=4.7s
 [epoch 003] train_loss=0.0975 val_loss=0.4784 val_acc=0.5316 lr=7.70e-04 time=4.7s
-[epoch 004] train_loss=0.0854 val_loss=0.4644 val_acc=0.5709 lr=7.47e-04 time=4.7s
+[epoch 004] train_loss=0.0854 val_loss=0.4644 val_acc=0.5709 lr=7.47e-04 time=4.8s
 [epoch 005] train_loss=0.0679 val_loss=0.4119 val_acc=0.5901 lr=7.19e-04 time=4.8s
-[epoch 006] train_loss=0.0602 val_loss=0.4628 val_acc=0.5466 lr=6.85e-04 time=4.8s
+[epoch 006] train_loss=0.0602 val_loss=0.4628 val_acc=0.5466 lr=6.85e-04 time=4.7s
 [epoch 007] train_loss=0.0560 val_loss=0.4079 val_acc=0.5958 lr=6.47e-04 time=4.7s
 [epoch 008] train_loss=0.0489 val_loss=0.4414 val_acc=0.5647 lr=6.04e-04 time=4.7s
 [epoch 009] train_loss=0.0461 val_loss=0.4864 val_acc=0.5849 lr=5.58e-04 time=4.7s
 [epoch 010] train_loss=0.0401 val_loss=0.4632 val_acc=0.5864 lr=5.09e-04 time=4.8s
 [epoch 011] train_loss=0.0358 val_loss=0.4654 val_acc=0.5916 lr=4.59e-04 time=4.8s
-[epoch 012] train_loss=0.0319 val_loss=0.4792 val_acc=0.5958 lr=4.08e-04 time=4.8s
-[epoch 013] train_loss=0.0278 val_loss=0.5008 val_acc=0.6159 lr=3.57e-04 time=4.8s
-[epoch 014] train_loss=0.0290 val_loss=0.5347 val_acc=0.5833 lr=3.07e-04 time=4.8s
+[epoch 012] train_loss=0.0319 val_loss=0.4792 val_acc=0.5958 lr=4.08e-04 time=4.7s
+[epoch 013] train_loss=0.0278 val_loss=0.5008 val_acc=0.6159 lr=3.57e-04 time=4.7s
+[epoch 014] train_loss=0.0290 val_loss=0.5347 val_acc=0.5833 lr=3.07e-04 time=4.7s
 [epoch 015] train_loss=0.0248 val_loss=0.4908 val_acc=0.5864 lr=2.58e-04 time=4.7s
 [epoch 016] train_loss=0.0228 val_loss=0.4887 val_acc=0.5989 lr=2.12e-04 time=4.8s
 [epoch 017] train_loss=0.0197 val_loss=0.5051 val_acc=0.6009 lr=1.69e-04 time=4.8s
 [epoch 018] train_loss=0.0177 val_loss=0.5216 val_acc=0.5983 lr=1.31e-04 time=4.8s
 [epoch 019] train_loss=0.0174 val_loss=0.5004 val_acc=0.5983 lr=9.70e-05 time=4.7s
-[epoch 020] train_loss=0.0160 val_loss=0.4935 val_acc=0.5999 lr=6.85e-05 time=4.8s
+[epoch 020] train_loss=0.0160 val_loss=0.4935 val_acc=0.5999 lr=6.85e-05 time=4.7s
 [epoch 021] train_loss=0.0164 val_loss=0.4782 val_acc=0.6061 lr=4.58e-05 time=4.8s
 [epoch 022] train_loss=0.0149 val_loss=0.4844 val_acc=0.6051 lr=2.94e-05 time=4.8s
 [epoch 023] train_loss=0.0155 val_loss=0.4962 val_acc=0.6030 lr=1.94e-05 time=4.8s
-[epoch 024] train_loss=0.0151 val_loss=0.4973 val_acc=0.6030 lr=1.60e-05 time=4.8s
-Traceback (most recent call last):
-  File "/Users/baigeer/WorkBuddy AI/2026-12-21-12-02-49/cn-alpr/training/train_recognizer.py", line 275, in <module>
-    raise SystemExit(main())
-                     ~~~~^^
-  File "/Users/baigeer/WorkBuddy AI/2026-12-21-12-02-49/cn-alpr/training/train_recognizer.py", line 270, in main
-    train(args)
-    ~~~~~^^^^^^
-  File "/Users/baigeer/WorkBuddy AI/2026-12-21-12-02-49/cn-alpr/training/train_recognizer.py", line 229, in train
-    ckpt = torch.load(out_path, map_location="cpu", weights_only=False)
-  File "/Users/baigeer/WorkBuddy AI/2026-12-21-12-02-49/cn-alpr/.venv/lib/python3.13/site-packages/torch/serialization.py", line 1569, in load
-  File "/Users/baigeer/WorkBuddy AI/2026-12-21-12-02-49/cn-alpr/.venv/lib/python3.13/site-packages/torch/serialization.py", line 796, in _open_file_like
-  File "/Users/baigeer/WorkBuddy AI/2026-12-21-12-02-49/cn-alpr/.venv/lib/python3.13/site-packages/torch/serialization.py", line 777, in __init__
-  File "/Applications/WorkBuddy AI.app/Contents/Resources/app.asar.unpacked/cli/vendor/sandbox-center-runtime-kit/shim/sitecustomize.py", line 731, in _brokered_builtin_open
-  File "/Applications/WorkBuddy AI.app/Contents/Resources/app.asar.unpacked/cli/vendor/sandbox-center-runtime-kit/shim/sitecustomize.py", line 715, in _brokered_open
-  File "/Applications/WorkBuddy AI.app/Contents/Resources/app.asar.unpacked/cli/vendor/sandbox-center-runtime-kit/shim/sitecustomize.py", line 577, in _broker_request_file_token
-  File "/Applications/WorkBuddy AI.app/Contents/Resources/app.asar.unpacked/cli/vendor/sandbox-center-runtime-kit/shim/sitecustomize.py", line 556, in _broker_send_request
-  File "/Applications/WorkBuddy AI.app/Contents/Resources/app.asar.unpacked/cli/vendor/sandbox-center-runtime-kit/shim/sitecustomize.py", line 431, in _broker_unwrap_response
-sitecustomize._BrokerProtocolError: Broker record capacity exhausted for session 9040c5d0-3b0e-404f-9066-cd4a88345a1d (8192/8192); request was not dispatched
+[epoch 024] train_loss=0.0151 val_loss=0.4973 val_acc=0.6030 lr=1.60e-05 time=4.7s
+[info] best val_acc=0.6159, checkpoint=../validation/work/models/_seed0_repro.pt, meta=../validation/work/models/_seed0_repro_meta.json
+[onnx] 已导出 ../validation/work/models/_seed0_repro.onnx  output=(1, 32, 73)
